@@ -376,9 +376,9 @@ function setSalaryType(type, save = true) {
 
     // Update quick buttons for monthly mode
     quickButtonsContainer.innerHTML = `
-      <button type="button" class="btn-quick" onclick="adjustRate(500)">+500</button>
-      <button type="button" class="btn-quick" onclick="adjustRate(1000)">+1,000</button>
-      <button type="button" class="btn-quick btn-quick-reset" onclick="setRate(15000)">ค่าเริ่มต้น (15,000)</button>
+      <button type="button" class="btn-quick flex-1 h-9 font-prompt font-semibold text-[13px] bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg active:scale-95 transition-all duration-150 cursor-pointer" onclick="adjustRate(500)">+500</button>
+      <button type="button" class="btn-quick flex-1 h-9 font-prompt font-semibold text-[13px] bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg active:scale-95 transition-all duration-150 cursor-pointer" onclick="adjustRate(1000)">+1,000</button>
+      <button type="button" class="btn-quick btn-quick-reset flex-[2] h-9 font-prompt font-semibold text-[13px] bg-brand/10 hover:bg-brand/20 text-brand border border-brand/10 rounded-lg active:scale-95 transition-all duration-150 cursor-pointer" onclick="setRate(15000)">ค่าเริ่มต้น (15,000)</button>
     `;
   } else {
     dailyBtn.classList.add("active");
@@ -388,9 +388,9 @@ function setSalaryType(type, save = true) {
 
     // Update quick buttons for daily mode
     quickButtonsContainer.innerHTML = `
-      <button type="button" class="btn-quick" onclick="adjustRate(10)">+10</button>
-      <button type="button" class="btn-quick" onclick="adjustRate(100)">+100</button>
-      <button type="button" class="btn-quick btn-quick-reset" onclick="setRate(350)">ค่าเริ่มต้น (350)</button>
+      <button type="button" class="btn-quick flex-1 h-9 font-prompt font-semibold text-[13px] bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg active:scale-95 transition-all duration-150 cursor-pointer" onclick="adjustRate(10)">+10</button>
+      <button type="button" class="btn-quick flex-1 h-9 font-prompt font-semibold text-[13px] bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg active:scale-95 transition-all duration-150 cursor-pointer" onclick="adjustRate(100)">+100</button>
+      <button type="button" class="btn-quick btn-quick-reset flex-[2] h-9 font-prompt font-semibold text-[13px] bg-brand/10 hover:bg-brand/20 text-brand border border-brand/10 rounded-lg active:scale-95 transition-all duration-150 cursor-pointer" onclick="setRate(350)">ค่าเริ่มต้น (350)</button>
     `;
   }
 

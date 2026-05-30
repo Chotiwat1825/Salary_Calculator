@@ -1,4 +1,4 @@
-const CACHE_NAME = 'salary-calc-v28';
+const CACHE_NAME = 'salary-calc-v29';
 const ASSETS = [
   './',
   './index.html',
@@ -48,11 +48,13 @@ self.addEventListener('fetch', (e) => {
       }
       
       return fetch(e.request).then((networkResponse) => {
-        // Cache external fonts dynamically
+        // Cache external fonts and Tailwind CSS CDN dynamically
         if (
           networkResponse &&
           networkResponse.status === 200 &&
-          (e.request.url.includes('fonts.googleapis.com') || e.request.url.includes('fonts.gstatic.com'))
+          (e.request.url.includes('fonts.googleapis.com') || 
+           e.request.url.includes('fonts.gstatic.com') ||
+           e.request.url.includes('cdn.tailwindcss.com'))
         ) {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => {
