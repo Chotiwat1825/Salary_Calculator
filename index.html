@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8">
+  <!-- Optimized viewport for mobile screens, preventing user scaling to avoid zoom issues for older adults -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>สมุดบันทึกงาน & คำนวณเงินเดือน</title>
+
+  <!-- PWA Theme Color -->
+  <meta name="theme-color" content="#1e3c72">
+
+  <!-- Web App Manifest -->
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Apple Touch Icon for iOS Devices -->
+  <link rel="apple-touch-icon" href="icons/icon-512.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- Google Fonts - Outfit (numbers & premium headers) & Prompt (Thai text) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- App Wrapper -->
+  <div class="app-container">
+
+    <!-- Header -->
+    <header class="app-header">
+      <h1>🗓️ บันทึกงาน & คำนวณเงินเดือน</h1>
+      <p class="subtitle">ง่าย สะดวก ไม่หายเมื่อรีเฟรช</p>
+    </header>
+
+    <!-- Main Content Card -->
+    <main class="app-content">
+
+      <!-- Employee Info & Daily Rate Section -->
+      <section class="card config-card">
+        <div class="salary-type-toggle-container">
+          <button type="button" id="type-daily-btn" class="btn-type-toggle active">💰 รายวัน</button>
+          <button type="button" id="type-monthly-btn" class="btn-type-toggle">🏢 รายเดือน</button>
+        </div>
+
+        <div class="input-group">
+          <label for="employee-name-select" class="input-label">👤 ชื่อผู้ทำงาน (เลือกชื่อพนักงาน)</label>
+          <select id="employee-name-select" class="large-input large-select">
+            <option value="ป้าน้อย">ป้าน้อย</option>
+            <option value="ป้าแป๋ว">ป้าแป๋ว</option>
+            <option value="ป้าจิ้ว">ป้าจิ้ว</option>
+            <option value="ป้าแป">ป้าแป</option>
+            <option value="custom">✍️ ระบุชื่ออื่น...</option>
+          </select>
+        </div>
+
+        <div id="custom-name-container" class="input-group hidden">
+          <label for="employee-name" class="input-label">✍️ ระบุชื่อพนักงานอื่น</label>
+          <input type="text" id="employee-name" class="large-input" placeholder="ตัวอย่าง: สมชาย ใจดี"
+            autocomplete="off">
+        </div>
+
+        <div class="input-group">
+          <label for="daily-rate" id="rate-input-label" class="input-label">💰 ค่าจ้างรายวัน (บาท / วัน)</label>
+          <div class="rate-input-container">
+            <input type="number" id="daily-rate" class="large-input rate-input" value="350" min="0" max="100000"
+              step="10">
+            <span class="currency-unit">บาท</span>
+          </div>
+          <!-- Quick increment buttons for ease of use (especially for elderly users) -->
+          <div class="quick-buttons" id="quick-buttons-container">
+            <button type="button" class="btn-quick" onclick="adjustRate(10)">+10</button>
+            <button type="button" class="btn-quick" onclick="adjustRate(100)">+100</button>
+            <button type="button" class="btn-quick btn-quick-reset" onclick="setRate(350)">ค่าเริ่มต้น (350)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Month Selector & Calendar Card -->
+      <section class="card calendar-card">
+        <!-- Month Navigation -->
+        <div class="month-selector-container">
+          <button id="prev-month-btn" class="btn-nav" aria-label="เดือนก่อนหน้า">◀</button>
+          <h2 id="current-month-display" class="month-display">พฤษภาคม 2569</h2>
+          <button id="next-month-btn" class="btn-nav" aria-label="เดือนถัดไป">▶</button>
+        </div>
+
+        <!-- Touch Instruction Alert -->
+        <div class="instruction-alert">
+          💡 แตะที่วันที่เพื่อสลับสถานะ: <br>
+          <span class="badge badge-worked">🟢 ทำงาน</span> &harr;
+          <span class="badge badge-absent">🔴 หยุดงาน</span> &harr;
+          <span class="badge badge-holiday">🟡 วันหยุดพิเศษ</span>
+        </div>
+
+        <!-- Calendar Grid -->
+        <div class="calendar-grid-header">
+          <div class="grid-header-day">จ.</div>
+          <div class="grid-header-day">อ.</div>
+          <div class="grid-header-day">พ.</div>
+          <div class="grid-header-day">พฤ.</div>
+          <div class="grid-header-day">ศ.</div>
+          <div class="grid-header-day">ส.</div>
+          <div class="grid-header-day text-sunday">อา.</div>
+        </div>
+        <div id="calendar-days-grid" class="calendar-days-grid">
+          <!-- Dynamically populated by app.js -->
+        </div>
+
+        <!-- Calendar Utilities -->
+        <div class="calendar-utilities">
+          <button id="set-all-worked" class="btn-secondary">🟢 มาทำงานทุกวัน</button>
+          <button id="clear-month-data" class="btn-danger-outline">⚠️ ล้างข้อมูลเดือนนี้</button>
+        </div>
+      </section>
+
+      <!-- Special Calculation Settings -->
+      <section class="card settings-card">
+        <h3 class="card-title">⚙️ ตั้งค่าเพิ่มเติม</h3>
+        <div class="toggle-container">
+          <label class="toggle-switch">
+            <input type="checkbox" id="include-sundays-toggle" checked>
+            <span class="slider"></span>
+          </label>
+          <div class="toggle-text-container">
+            <span class="toggle-label">💰 คิดเงินวันอาทิตย์แบบรายเดือน</span>
+            <span class="toggle-desc">ปกติวันอาทิตย์ได้เงิน (หยุดก็สิทธิ์ได้เงิน)
+              แต่จะโดนหักหากหยุดวันธรรมดาโดยไม่ทำงานวันอาทิตย์ชดเชย</span>
+          </div>
+        </div>
+
+        <div class="settings-divider"></div>
+
+        <div class="toggle-container">
+          <label class="toggle-switch">
+            <input type="checkbox" id="include-fuel-toggle" checked>
+            <span class="slider"></span>
+          </label>
+          <div class="toggle-text-container">
+            <span class="toggle-label">🚗 ค่าน้ำมันพิเศษประจำเดือน</span>
+            <span class="toggle-desc">เปิดจ่ายค่าน้ำมันพิเศษเป็นรายเดือนบวกเพิ่มจากค่าจ้างหลัก</span>
+          </div>
+        </div>
+
+        <div id="fuel-amount-container" class="input-group" style="margin-top: 12px;">
+          <label for="fuel-amount-select" class="input-label">📍 จำนวนค่าน้ำมัน (บาท)</label>
+          <select id="fuel-amount-select" class="large-input large-select">
+            <option value="100">100 บาท</option>
+            <option value="200">200 บาท</option>
+            <option value="300">300 บาท</option>
+            <option value="400">400 บาท</option>
+            <option value="500" selected>500 บาท (เริ่มต้น)</option>
+          </select>
+        </div>
+
+        <div class="settings-divider"></div>
+        <button type="button" id="force-update-btn">
+          🔄 อัปเดตโปรแกรม (โหลดข้อมูลใหม่)
+        </button>
+      </section>
+
+      <!-- Live Summary Card -->
+      <section class="card summary-card">
+        <h3 class="card-title">📊 สรุปรายเดือน</h3>
+
+        <div class="summary-grid">
+          <div class="summary-item">
+            <span class="summary-label">🟢 รวมวันได้เงิน</span>
+            <span id="summary-paid-days" class="summary-value text-worked">0 วัน</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">🔴 วันที่โดนหักเงิน</span>
+            <span id="summary-deducted-days" class="summary-value text-absent">0 วัน</span>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">🗓️ วันอาทิตย์ทั้งหมด</span>
+            <span id="summary-sundays-count" class="summary-value text-sunday-val">0 วัน</span>
+          </div>
+        </div>
+
+        <!-- Sunday Swap Status Message -->
+        <div id="compensation-status-container" class="status-banner">
+          <!-- Dynamically populated -->
+        </div>
+
+        <hr class="summary-divider">
+
+        <div class="calculation-breakdown">
+          <div class="breakdown-row">
+            <span>🟢 วันทำงานปกติ (จ.-ส.):</span>
+            <span id="breakdown-worked-calc">0 วัน x 350 บาท = 0 บาท</span>
+          </div>
+          <div id="breakdown-holiday-row" class="breakdown-row">
+            <span>🟡 วันหยุดพิเศษ/ประจำปี:</span>
+            <span id="breakdown-holiday-calc">0 วัน x 350 บาท = 0 บาท</span>
+          </div>
+          <div id="breakdown-sunday-worked-row" class="breakdown-row">
+            <span>🟢 วันอาทิตย์ที่มาทำชดเชย:</span>
+            <span id="breakdown-sunday-worked-calc">0 วัน x 350 บาท = 0 บาท</span>
+          </div>
+          <div id="breakdown-sunday-rest-row" class="breakdown-row">
+            <span>🗓️ วันอาทิตย์ที่ได้เงิน (พัก):</span>
+            <span id="breakdown-sunday-rest-calc">0 วัน x 350 บาท = 0 บาท</span>
+          </div>
+          <div class="breakdown-row text-muted-sub">
+            <span>🔴 วันธรรมดาที่หยุดงาน:</span>
+            <span id="breakdown-weekday-absent-calc">0 วัน (โดนหัก)</span>
+          </div>
+          <div id="breakdown-sunday-forfeited-row" class="breakdown-row text-muted-sub">
+            <span>🔴 วันอาทิตย์ที่โดนหักเงิน:</span>
+            <span id="breakdown-sunday-forfeited-calc">0 วัน (โดนหัก)</span>
+          </div>
+          <div id="breakdown-fuel-row" class="breakdown-row">
+            <span>🚗 ค่าน้ำมันพิเศษประจำเดือน:</span>
+            <span id="breakdown-fuel-calc">500 บาท</span>
+          </div>
+        </div>
+
+        <div class="total-salary-container">
+          <span class="total-label">รวมเงินเดือนนี้</span>
+          <span id="total-salary-display" class="total-value">0 บาท</span>
+        </div>
+      </section>
+
+      <!-- Export / Share Buttons -->
+      <section class="action-buttons-container">
+        <div class="button-row">
+          <button id="download-calendar-btn" class="btn-primary btn-lg">
+            <span>📅</span> บันทึกปฏิทิน
+          </button>
+          <button id="download-slip-btn" class="btn-primary-outline btn-lg">
+            <span>📝</span> บันทึกใบเสร็จ
+          </button>
+        </div>
+        <button id="share-line-btn" class="btn-success btn-lg">
+          <span>💬</span> ส่งสรุปเข้า LINE
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>© 2026 ระบบคำนวณเงินเดือน | ปลอดภัย ข้อมูลบันทึกในเครื่องอัตโนมัติ</p>
+    </footer>
+  </div>
+
+  <!-- Dialog for Confirmations (Elderly-friendly modal style) -->
+  <div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h3 id="modal-title">⚠️ ยืนยันการลบ?</h3>
+      <p id="modal-message">ข้อมูลที่บันทึกของเดือนนี้ทั้งหมดจะหายไปและไม่สามารถกู้คืนได้</p>
+      <div class="modal-actions">
+        <button id="modal-cancel-btn" class="btn-secondary">ยกเลิก</button>
+        <button id="modal-confirm-btn" class="btn-danger">ใช่, ฉันต้องการลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invisible Canvas for Generating the Slip Image -->
+  <canvas id="slip-canvas" class="hidden-canvas"></canvas>
+
+  <!-- JS Logic -->
+  <script src="app.js"></script>
+</body>
+
+</html>
