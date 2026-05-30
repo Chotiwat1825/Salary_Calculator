@@ -26,6 +26,11 @@
   --state-holiday-light: #fffbeb;  /* Amber 50 */
   --state-holiday-text: #ffffff;
   
+  --state-holiday-unpaid-bg: #8b5cf6;     /* Violet 500 */
+  --state-holiday-unpaid-hover: #7c3aed;  /* Violet 600 */
+  --state-holiday-unpaid-light: #f5f3ff;  /* Violet 50 */
+  --state-holiday-unpaid-text: #ffffff;
+  
   --sunday-color: #d97706;        /* Amber 600 */
   --sunday-bg-tint: #fffbeb;      /* Amber 50 */
   
@@ -60,6 +65,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: fixed; /* iOS Safari bounce lock */
+}
+
 body {
   font-family: 'Outfit', 'Prompt', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background-color: #f1f5f9;
@@ -74,21 +88,23 @@ body {
 .app-container {
   max-width: 500px;
   margin: 0 auto;
-  min-height: 100vh;
+  height: 100%;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background-color: var(--bg-app);
   box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
   transition: margin 0.3s, border-radius 0.3s;
+  overflow: hidden;
+  position: relative;
 }
 
 @media (min-width: 501px) {
   .app-container {
     margin: 40px auto;
     border-radius: 32px;
-    min-height: calc(100vh - 80px);
+    height: calc(100vh - 80px);
     border: 1px solid var(--border-color);
-    overflow: hidden;
   }
 }
 
@@ -122,8 +138,15 @@ body {
 /* ----------------------------------------------------
    LAYOUT CONTAINERS (CARDS)
 ---------------------------------------------------- */
-.app-content {
+.scroll-container {
   flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-content {
   padding: 20px;
   display: flex;
   flex-direction: column;
@@ -345,29 +368,53 @@ body {
 
 /* Instruction Banner */
 .instruction-alert {
-  font-size: 13px;
   background-color: #f8fafc;
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius-md);
-  padding: 12px;
+  padding: 16px;
   margin-bottom: 20px;
-  color: var(--text-muted);
-  line-height: 1.5;
   text-align: center;
-  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+
+.instruction-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 12px;
+  letter-spacing: -0.2px;
+}
+
+.instruction-flow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
 }
 
 .badge {
   display: inline-block;
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-size: 11px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.flow-arrow {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 14px;
 }
 .badge-unmarked { background-color: #e2e8f0; color: #475569; }
 .badge-worked { background-color: var(--state-worked-bg); color: white; }
 .badge-absent { background-color: var(--state-absent-bg); color: white; }
 .badge-holiday { background-color: var(--state-holiday-bg); color: white; }
+.badge-holiday-paid { background-color: var(--state-holiday-bg); color: white; }
+.badge-holiday-unpaid { background-color: var(--state-holiday-unpaid-bg); color: white; }
 
 /* ----------------------------------------------------
    CALENDAR GRID (Refined Tiles)
@@ -466,16 +513,31 @@ body {
   }
 }
 
-.day-cell.day-holiday {
+.day-cell.day-holiday,
+.day-cell.day-holiday-paid {
   background-color: var(--state-holiday-bg);
   border-color: var(--state-holiday-bg);
   color: var(--state-holiday-text);
   box-shadow: 0 4px 10px rgba(245, 158, 11, 0.2);
 }
 @media (hover: hover) {
-  .day-cell.day-holiday:hover {
+  .day-cell.day-holiday:hover,
+  .day-cell.day-holiday-paid:hover {
     background-color: var(--state-holiday-hover);
     border-color: var(--state-holiday-hover);
+  }
+}
+
+.day-cell.day-holiday-unpaid {
+  background-color: var(--state-holiday-unpaid-bg);
+  border-color: var(--state-holiday-unpaid-bg);
+  color: var(--state-holiday-unpaid-text);
+  box-shadow: 0 4px 10px rgba(139, 92, 246, 0.2);
+}
+@media (hover: hover) {
+  .day-cell.day-holiday-unpaid:hover {
+    background-color: var(--state-holiday-unpaid-hover);
+    border-color: var(--state-holiday-unpaid-hover);
   }
 }
 
@@ -844,7 +906,7 @@ input:checked + .slider:before {
 }
 
 .modal-box h3 {
-  font-size: 20px;
+  font-size: 24px;
   color: var(--state-absent-bg);
   margin-bottom: 12px;
   font-weight: 700;
@@ -855,6 +917,13 @@ input:checked + .slider:before {
   color: #475569;
   margin-bottom: 24px;
   line-height: 1.5;
+  white-space: pre-line;
+}
+
+#modal-message {
+  font-size: 18px;
+  line-height: 1.6;
+  color: #1e293b;
 }
 
 .modal-actions {
@@ -866,7 +935,7 @@ input:checked + .slider:before {
   flex: 1;
   height: var(--min-touch-target);
   font-family: inherit;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   border-radius: var(--border-radius-md);
   cursor: pointer;
@@ -894,6 +963,40 @@ input:checked + .slider:before {
   left: -9999px;
   top: -9999px;
   visibility: hidden;
+}
+
+/* Image Preview Modal (iOS Compatibility) */
+.preview-modal-box {
+  max-width: 450px !important;
+  width: 90% !important;
+  padding: 20px !important;
+}
+
+.preview-modal-desc {
+  font-size: 13px !important;
+  color: var(--text-muted) !important;
+  margin-bottom: 12px !important;
+  line-height: 1.4 !important;
+}
+
+.preview-image-container {
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md);
+  margin-bottom: 16px;
+  background-color: #f8fafc;
+  padding: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.preview-image-container img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
 }
 
 /* Status calculation banner */
@@ -1093,4 +1196,76 @@ input:checked + .slider:before {
     height: 42px;
     font-size: 13px;
   }
+}
+
+/* ----------------------------------------------------
+   TAB NAVIGATION SYSTEM
+---------------------------------------------------- */
+.tab-content-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.tab-content-wrapper.hidden {
+  display: none !important;
+}
+
+/* Bottom Navigation Bar */
+.bottom-nav {
+  display: flex;
+  background-color: #ffffff;
+  border-top: 1px solid var(--border-color);
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom)) 0;
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+  z-index: 1000;
+  flex-shrink: 0;
+}
+
+@media (min-width: 501px) {
+  .bottom-nav {
+    border-bottom-left-radius: 32px;
+    border-bottom-right-radius: 32px;
+  }
+}
+
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px 0;
+  transition: all 0.2s ease;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-item:focus {
+  outline: none;
+}
+
+.nav-item.active {
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+.nav-icon {
+  font-size: 20px;
+  margin-bottom: 2px;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.nav-item.active .nav-icon {
+  transform: translateY(-2px) scale(1.15);
+}
+
+.nav-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
 }

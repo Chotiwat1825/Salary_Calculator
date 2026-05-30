@@ -1,4 +1,4 @@
-const CACHE_NAME = 'salary-calc-v14';
+const CACHE_NAME = 'salary-calc-v28';
 const ASSETS = [
   './',
   './index.html',

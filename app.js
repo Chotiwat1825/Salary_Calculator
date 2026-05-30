@@ -325,6 +325,33 @@ function initDOM() {
     );
   });
 
+  // Tab Switching Navigation Logic
+  const navHome = document.getElementById("nav-home");
+  const navSummary = document.getElementById("nav-summary");
+  const navSettings = document.getElementById("nav-settings");
+
+  const tabHomeContent = document.getElementById("tab-home-content");
+  const tabSummaryContent = document.getElementById("tab-summary-content");
+  const tabSettingsContent = document.getElementById("tab-settings-content");
+
+  function switchTab(activeNav, activeContent) {
+    [navHome, navSummary, navSettings].forEach(nav => nav.classList.remove("active"));
+    [tabHomeContent, tabSummaryContent, tabSettingsContent].forEach(tab => tab.classList.add("hidden"));
+
+    activeNav.classList.add("active");
+    activeContent.classList.remove("hidden");
+
+    // Reset scroll position to top of page on tab switch
+    const scrollContainer = document.querySelector(".scroll-container");
+    if (scrollContainer) {
+      scrollContainer.scrollTop = 0;
+    }
+  }
+
+  navHome.addEventListener("click", () => switchTab(navHome, tabHomeContent));
+  navSummary.addEventListener("click", () => switchTab(navSummary, tabSummaryContent));
+  navSettings.addEventListener("click", () => switchTab(navSettings, tabSettingsContent));
+
   // Set initial UI state for Salary Type
   setSalaryType(state.salaryType, false);
 }
@@ -465,13 +492,16 @@ function renderCalendar() {
 
     if (status === "worked") {
       cell.classList.add("day-worked");
-      indicatorSpan.innerText = "🟢 ทำงาน";
+      indicatorSpan.innerText = "🌲 ทำงาน";
     } else if (status === "absent") {
       cell.classList.add("day-absent");
-      indicatorSpan.innerText = "🔴 หยุด";
-    } else if (status === "holiday") {
-      cell.classList.add("day-holiday");
-      indicatorSpan.innerText = "🟡 วันหยุด";
+      indicatorSpan.innerText = "❤️ หยุด";
+    } else if (status === "holiday" || status === "holiday_paid") {
+      cell.classList.add("day-holiday-paid");
+      indicatorSpan.innerText = "🟡 ได้เงิน";
+    } else if (status === "holiday_unpaid") {
+      cell.classList.add("day-holiday-unpaid");
+      indicatorSpan.innerText = "🟣 ไม่ได้เงิน";
     } else {
       cell.classList.add("day-unmarked");
       if (isSunday) {
@@ -493,7 +523,7 @@ function renderCalendar() {
   }
 }
 
-// Toggle Cycle: Default/Unmarked -> Worked (🟢) -> Absent (🔴) -> Holiday (🟡) -> Worked (🟢)
+// Toggle Cycle: Default/Unmarked -> Worked (🌲) -> Absent (❤️) -> Holiday Paid (🟡) -> Holiday Unpaid (🟣) -> Worked (🌲)
 function toggleDay(dateStr) {
   const monthKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
 
@@ -508,8 +538,10 @@ function toggleDay(dateStr) {
   } else if (currentStatus === "worked") {
     state.months[monthKey][dateStr] = "absent";
   } else if (currentStatus === "absent") {
-    state.months[monthKey][dateStr] = "holiday";
-  } else if (currentStatus === "holiday") {
+    state.months[monthKey][dateStr] = "holiday_paid";
+  } else if (currentStatus === "holiday" || currentStatus === "holiday_paid") {
+    state.months[monthKey][dateStr] = "holiday_unpaid";
+  } else if (currentStatus === "holiday_unpaid") {
     state.months[monthKey][dateStr] = "worked";
   }
 
@@ -544,12 +576,14 @@ function getCalculatedData() {
 
   let weekdayWorked = 0;
   let weekdayAbsent = 0;
-  let weekdayHoliday = 0;
+  let weekdayHolidayPaid = 0;
+  let weekdayHolidayUnpaid = 0;
   let weekdayUnmarked = 0;
 
   let sundayWorked = 0;
   let sundayAbsent = 0;
-  let sundayHoliday = 0;
+  let sundayHolidayPaid = 0;
+  let sundayHolidayUnpaid = 0;
   let sundayUnmarked = 0;
 
   for (let day = 1; day <= totalDays; day++) {
@@ -563,8 +597,10 @@ function getCalculatedData() {
         sundayWorked++;
       } else if (status === "absent") {
         sundayAbsent++;
-      } else if (status === "holiday") {
-        sundayHoliday++;
+      } else if (status === "holiday" || status === "holiday_paid") {
+        sundayHolidayPaid++;
+      } else if (status === "holiday_unpaid") {
+        sundayHolidayUnpaid++;
       } else {
         sundayUnmarked++;
       }
@@ -573,15 +609,17 @@ function getCalculatedData() {
         weekdayWorked++;
       } else if (status === "absent") {
         weekdayAbsent++;
-      } else if (status === "holiday") {
-        weekdayHoliday++;
+      } else if (status === "holiday" || status === "holiday_paid") {
+        weekdayHolidayPaid++;
+      } else if (status === "holiday_unpaid") {
+        weekdayHolidayUnpaid++;
       } else {
         weekdayUnmarked++;
       }
     }
   }
 
-  const totalSundays = sundayWorked + sundayAbsent + sundayHoliday + sundayUnmarked;
+  const totalSundays = sundayWorked + sundayAbsent + sundayHolidayPaid + sundayHolidayUnpaid + sundayUnmarked;
   const weekdayAbsences = weekdayAbsent + weekdayUnmarked; // Unmarked weekdays count as absent for safety
 
   // Sunday Swap & Deduction Logic
@@ -594,14 +632,14 @@ function getCalculatedData() {
   if (state.includeSundays) {
     uncompensatedAbsences = Math.max(0, weekdayAbsences - sundayWorked);
     if (uncompensatedAbsences > 0) {
-      // Failed to compensate: resting Sundays are forfeited. Paid Sundays = worked Sundays + holiday Sundays.
-      sundayPaidCount = sundayWorked + sundayHoliday;
-      sundayForfeitedCount = totalSundays - sundayPaidCount;
+      // Failed to compensate: resting Sundays are forfeited. Paid Sundays = worked Sundays + holiday paid Sundays.
+      sundayPaidCount = sundayWorked + sundayHolidayPaid;
+      sundayForfeitedCount = sundayAbsent + sundayUnmarked;
       compensationStatus = "warn";
       compensationText = `⚠️ เสียสิทธิ์วันอาทิตย์! หยุดวันธรรมดา ${weekdayAbsences} วัน ชดเชยเพียง ${sundayWorked} วัน (ค้างชดเชย ${uncompensatedAbsences} วัน) ทำให้สิทธิ์วันอาทิตย์ที่หยุดพักโดนหักเงินทั้งหมด (${sundayForfeitedCount} วัน)`;
     } else {
       // Fully compensated or no weekday absences: All resting Sundays (worked and holiday Sundays) are paid
-      sundayPaidCount = totalSundays;
+      sundayPaidCount = sundayWorked + sundayHolidayPaid + sundayAbsent + sundayUnmarked;
       sundayForfeitedCount = 0;
       compensationStatus = "ok";
       if (weekdayAbsences > 0) {
@@ -611,8 +649,8 @@ function getCalculatedData() {
       }
     }
   } else {
-    // If includeSundays is turned off: only Sundays worked or holiday are paid
-    sundayPaidCount = sundayWorked + sundayHoliday;
+    // If includeSundays is turned off: only Sundays worked or holiday paid are paid
+    sundayPaidCount = sundayWorked + sundayHolidayPaid;
     sundayForfeitedCount = 0;
     compensationStatus = "disabled";
     compensationText = `⚙️ ปิดระบบคิดเงินพิเศษวันอาทิตย์ (คิดเงินตามวันที่บันทึกทำงานจริงเท่านั้น)`;
@@ -622,15 +660,15 @@ function getCalculatedData() {
   const isMonthly = state.salaryType === "monthly";
   const rateForMath = isMonthly ? (state.monthlyRate / totalDays) : state.dailyRate;
 
-  const totalPaidDays = weekdayWorked + weekdayHoliday + sundayPaidCount;
-  const totalDeductedDays = weekdayAbsences + sundayForfeitedCount;
+  const totalPaidDays = weekdayWorked + weekdayHolidayPaid + sundayPaidCount;
+  const totalDeductedDays = weekdayAbsences + sundayForfeitedCount + weekdayHolidayUnpaid + sundayHolidayUnpaid;
 
   const weekdayWorkedSalary = weekdayWorked * rateForMath;
-  const weekdayHolidaySalary = weekdayHoliday * rateForMath;
+  const weekdayHolidayPaidSalary = weekdayHolidayPaid * rateForMath;
   const sundayWorkedSalary = sundayWorked * rateForMath;
-  const sundayRestPaidCount = Math.max(0, sundayPaidCount - sundayWorked - sundayHoliday);
+  const sundayRestPaidCount = Math.max(0, sundayPaidCount - sundayWorked - sundayHolidayPaid);
   const sundayRestSalary = sundayRestPaidCount * rateForMath;
-  const sundayHolidaySalary = sundayHoliday * rateForMath;
+  const sundayHolidayPaidSalary = sundayHolidayPaid * rateForMath;
 
   let totalSalary = totalPaidDays * rateForMath;
   if (state.includeFuel) {
@@ -642,12 +680,14 @@ function getCalculatedData() {
     effectiveDailyRate: rateForMath,
     weekdayWorked,
     weekdayAbsent,
-    weekdayHoliday,
+    weekdayHolidayPaid,
+    weekdayHolidayUnpaid,
     weekdayUnmarked,
     weekdayAbsences,
     sundayWorked,
     sundayAbsent,
-    sundayHoliday,
+    sundayHolidayPaid,
+    sundayHolidayUnpaid,
     sundayUnmarked,
     totalSundays,
     sundayPaidCount,
@@ -658,11 +698,11 @@ function getCalculatedData() {
     totalPaidDays,
     totalDeductedDays,
     weekdayWorkedSalary,
-    weekdayHolidaySalary,
+    weekdayHolidayPaidSalary,
     sundayWorkedSalary,
     sundayRestPaidCount,
     sundayRestSalary,
-    sundayHolidaySalary,
+    sundayHolidayPaidSalary,
     totalSalary,
     fuelAmount: state.includeFuel ? state.fuelAmount : 0
   };
@@ -702,14 +742,26 @@ function updateSummary() {
   // Update breakdown
   document.getElementById("breakdown-worked-calc").innerText = `${data.weekdayWorked} วัน x ${formattedRate} บาท = ${formatCurrency(data.weekdayWorkedSalary)} บาท`;
 
-  // Holiday
-  const holidayRow = document.getElementById("breakdown-holiday-row");
-  if (holidayRow) {
-    if (data.weekdayHoliday > 0) {
-      holidayRow.classList.remove("hidden");
-      document.getElementById("breakdown-holiday-calc").innerText = `${data.weekdayHoliday} วัน x ${formattedRate} บาท = ${formatCurrency(data.weekdayHolidaySalary)} บาท`;
+  // Holiday Paid
+  const holidayPaidRow = document.getElementById("breakdown-holiday-paid-row");
+  if (holidayPaidRow) {
+    if (data.weekdayHolidayPaid > 0) {
+      holidayPaidRow.classList.remove("hidden");
+      document.getElementById("breakdown-holiday-paid-calc").innerText = `${data.weekdayHolidayPaid} วัน x ${formattedRate} บาท = ${formatCurrency(data.weekdayHolidayPaidSalary)} บาท`;
     } else {
-      holidayRow.classList.add("hidden");
+      holidayPaidRow.classList.add("hidden");
+    }
+  }
+
+  // Holiday Unpaid
+  const holidayUnpaidRow = document.getElementById("breakdown-holiday-unpaid-row");
+  if (holidayUnpaidRow) {
+    if (data.weekdayHolidayUnpaid > 0) {
+      holidayUnpaidRow.classList.remove("hidden");
+      const weekdayHolidayUnpaidDeduction = data.weekdayHolidayUnpaid * data.effectiveDailyRate;
+      document.getElementById("breakdown-holiday-unpaid-calc").innerText = `${data.weekdayHolidayUnpaid} วัน (หักประมาณ ${formatCurrency(weekdayHolidayUnpaidDeduction)} บาท)`;
+    } else {
+      holidayUnpaidRow.classList.add("hidden");
     }
   }
 
@@ -814,9 +866,46 @@ function closeConfirmModal() {
 }
 
 /* ----------------------------------------------------
+   IMAGE PREVIEW DIALOG FOR IOS COMPATIBILITY
+---------------------------------------------------- */
+function showPreviewModal(dataURL, filename, title) {
+  const modal = document.getElementById("preview-modal");
+  const modalTitle = document.getElementById("preview-modal-title");
+  const img = document.getElementById("preview-img");
+  const downloadBtn = document.getElementById("preview-download-btn");
+  const cancelBtn = document.getElementById("preview-cancel-btn");
+
+  if (!modal || !modalTitle || !img || !downloadBtn || !cancelBtn) return;
+
+  modalTitle.innerText = title;
+  img.src = dataURL;
+
+  // Clone download button to reset event listeners
+  const newDownloadBtn = downloadBtn.cloneNode(true);
+  downloadBtn.parentNode.replaceChild(newDownloadBtn, downloadBtn);
+  newDownloadBtn.addEventListener("click", () => {
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = dataURL;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  });
+
+  // Clone cancel button to reset event listeners
+  const newCancelBtn = cancelBtn.cloneNode(true);
+  cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+  newCancelBtn.addEventListener("click", () => {
+    modal.classList.add("hidden");
+  });
+
+  modal.classList.remove("hidden");
+}
+
+/* ----------------------------------------------------
    CALENDAR ONLY IMAGE EXPORT
 ---------------------------------------------------- */
-function downloadCalendarOnly(force = false) {
+function downloadCalendarOnly(force = false, detailsConfirmed = false) {
   // Check completeness first to prevent human error
   const unmarked = checkCompleteness();
   if (unmarked > 0 && force !== true) {
@@ -824,10 +913,49 @@ function downloadCalendarOnly(force = false) {
       "⚠️ ข้อมูลยังกรอกไม่ครบ!",
       `พบว่ายังมีวันที่ไม่ได้ระบุสถานะ (ปุ่มสีขาว) อยู่จำนวน ${unmarked} วัน เพื่อการสลับชดเชยที่ถูกต้อง แนะนำให้ระบุสีเขียว/แดงให้ครบก่อนบันทึก คุณต้องการดำเนินการบันทึกต่อเลยหรือไม่?`,
       () => {
-        downloadCalendarOnly(true);
+        downloadCalendarOnly(true, detailsConfirmed);
       },
       "บันทึกรูปภาพเลย",
       "กลับไปเลือกวัน"
+    );
+    return;
+  }
+
+  // Check details confirmation next
+  if (detailsConfirmed !== true) {
+    const data = getCalculatedData();
+    const nameLabel = state.employeeName ? state.employeeName : "(ไม่ได้ระบุชื่อ)";
+    const rateVal = state.salaryType === "monthly" ? data.effectiveDailyRate : state.dailyRate;
+    const baseCalc = rateVal * data.totalPaidDays;
+
+    // Helper to format values elegantly as rounded integers
+    const formatInt = (val) => Math.round(val).toLocaleString();
+
+    const rateStr = formatInt(rateVal);
+    const paidDaysStr = data.totalPaidDays.toString();
+    const baseCalcStr = formatInt(baseCalc);
+    const totalSalaryStr = formatInt(data.totalSalary);
+
+    let calcDetailsText = `${rateStr} x ${paidDaysStr} = ${baseCalcStr}`;
+    if (state.includeFuel && state.fuelAmount > 0) {
+      calcDetailsText += ` + ค่าน้ำมัน ${formatInt(state.fuelAmount)}`;
+    }
+
+    const wageTypeLabel = state.salaryType === "monthly" ? "อัตราเงินเดือนเฉลี่ย" : "ค่าจ้างรายวัน";
+    const wageDetailsLabel = state.salaryType === "monthly"
+      ? `เงินเดือนหลัก ${formatInt(state.monthlyRate)} บาท`
+      : `${rateStr} บาท/วัน`;
+
+    const messageText = `👤 ชื่อผู้ทำงาน: ${nameLabel}\n⚙️ ${wageTypeLabel}: ${wageDetailsLabel}\n📅 วันที่คิดเงินได้: ${paidDaysStr} วัน\n💰 ยอดเงินเดือนนี้: ${totalSalaryStr} บาท\n👉 (${calcDetailsText})`;
+
+    showConfirmModal(
+      "📝 ยืนยันความถูกต้องของข้อมูล",
+      messageText,
+      () => {
+        downloadCalendarOnly(force, true);
+      },
+      "ใช่, ข้อมูลถูกต้อง",
+      "ไม่ใช่, ขอกลับไปแก้ไข"
     );
     return;
   }
@@ -956,10 +1084,16 @@ function downloadCalendarOnly(force = false) {
           statusText = isSunday ? "หยุดพักผ่อน" : "หยุดงาน";
           statusColor = "#ffffff";
           drawStroke = false;
-        } else if (status === "holiday") {
+        } else if (status === "holiday" || status === "holiday_paid") {
           cellColor = "#f59e0b";
           textColor = "#ffffff";
-          statusText = "วันหยุดพิเศษ";
+          statusText = "หยุดพิเศษ/ได้เงิน";
+          statusColor = "#ffffff";
+          drawStroke = false;
+        } else if (status === "holiday_unpaid") {
+          cellColor = "#8b5cf6";
+          textColor = "#ffffff";
+          statusText = "หยุดพิเศษ/ไม่ได้";
           statusColor = "#ffffff";
           drawStroke = false;
         } else if (isSunday && state.includeSundays) {
@@ -1007,44 +1141,46 @@ function downloadCalendarOnly(force = false) {
   ctx.textAlign = "left";
   ctx.font = "600 16px 'Outfit', 'Prompt', sans-serif";
 
+  // Row 1 (Y=1020)
   // Legend 1: Green
   drawRoundRect(40, 1020, 20, 20, 6, "#10b981");
   ctx.fillStyle = "#475569";
-  ctx.fillText("🟢 มาทำงาน", 70, 1036);
+  ctx.fillText("🌲 มาทำงาน", 70, 1036);
 
   // Legend 2: Red
   drawRoundRect(200, 1020, 20, 20, 6, "#f43f5e");
   ctx.fillStyle = "#475569";
-  ctx.fillText("🔴 หยุดงาน/ไม่มา", 230, 1036);
+  ctx.fillText("❤️ หยุดงาน/ไม่มา", 230, 1036);
 
   // Legend 3: Orange (Sunday)
   drawRoundRect(390, 1020, 20, 20, 6, "#fffbeb", "#d97706", 1);
   ctx.fillStyle = "#475569";
   ctx.fillText("🗓️ วันอาทิตย์ (พักผ่อน)", 420, 1036);
 
-  // Legend 4: Yellow (Holiday)
-  drawRoundRect(610, 1020, 20, 20, 6, "#f59e0b");
+  // Row 2 (Y=1060)
+  // Legend 4: Yellow (Holiday Paid)
+  drawRoundRect(40, 1060, 20, 20, 6, "#f59e0b");
   ctx.fillStyle = "#475569";
-  ctx.fillText("🟡 วันหยุดพิเศษ", 640, 1036);
+  ctx.fillText("🟡 วันหยุดพิเศษ (ได้เงิน)", 70, 1076);
+
+  // Legend 5: Violet (Holiday Unpaid)
+  drawRoundRect(390, 1060, 20, 20, 6, "#8b5cf6");
+  ctx.fillStyle = "#475569";
+  ctx.fillText("🟣 วันหยุดพิเศษ (ไม่ได้เงิน)", 420, 1076);
 
   // Footer text in Slip
   ctx.textAlign = "center";
   ctx.fillStyle = "#94a3b8";
   ctx.font = "italic 15px 'Outfit', 'Prompt', sans-serif";
-  ctx.fillText("สร้างโดย: แอปพลิเคชันคำนวณเงินเดือนมือถือ (ออฟไลน์)", 400, 1110);
+  ctx.fillText("สร้างโดย: แอปพลิเคชันคำนวณเงินเดือนมือถือ (ออฟไลน์)", 400, 1120);
 
   // Trigger download of PNG image
   try {
     const filename = `Calendar-${monthName}-${yearBE}-${state.employeeName || 'NoName'}.png`;
     const dataURL = canvas.toDataURL("image/png");
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = dataURL;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    showPreviewModal(dataURL, filename, "📅 พรีวิวรูปภาพปฏิทิน");
   } catch (err) {
-    console.error("Failed to generate and download image:", err);
+    console.error("Failed to generate image preview:", err);
     alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ กรุณาลองใหม่อีกครั้ง");
   }
 }
@@ -1052,7 +1188,7 @@ function downloadCalendarOnly(force = false) {
 /* ----------------------------------------------------
    SLIP IMAGE EXPORT (CANVAS BASED FOR PERFECT RENDERING)
 ---------------------------------------------------- */
-function downloadSlip(force = false) {
+function downloadSlip(force = false, detailsConfirmed = false) {
   // Check completeness first to prevent human error
   const unmarked = checkCompleteness();
   if (unmarked > 0 && force !== true) {
@@ -1060,10 +1196,49 @@ function downloadSlip(force = false) {
       "⚠️ ข้อมูลยังกรอกไม่ครบ!",
       `พบว่ายังมีวันที่ไม่ได้ระบุสถานะ (ปุ่มสีขาว) อยู่จำนวน ${unmarked} วัน เพื่อการคำนวณชดเชยวันหยุดที่ถูกต้อง แนะนำให้เลือกสถานะให้ครบทุกวัน คุณต้องการดำเนินการบันทึกต่อเลยหรือไม่?`,
       () => {
-        downloadSlip(true);
+        downloadSlip(true, detailsConfirmed);
       },
       "บันทึกรูปภาพเลย",
       "กลับไปเลือกวัน"
+    );
+    return;
+  }
+
+  // Check details confirmation next
+  if (detailsConfirmed !== true) {
+    const data = getCalculatedData();
+    const nameLabel = state.employeeName ? state.employeeName : "(ไม่ได้ระบุชื่อ)";
+    const rateVal = state.salaryType === "monthly" ? data.effectiveDailyRate : state.dailyRate;
+    const baseCalc = rateVal * data.totalPaidDays;
+
+    // Helper to format values elegantly as rounded integers
+    const formatInt = (val) => Math.round(val).toLocaleString();
+
+    const rateStr = formatInt(rateVal);
+    const paidDaysStr = data.totalPaidDays.toString();
+    const baseCalcStr = formatInt(baseCalc);
+    const totalSalaryStr = formatInt(data.totalSalary);
+
+    let calcDetailsText = `${rateStr} x ${paidDaysStr} = ${baseCalcStr}`;
+    if (state.includeFuel && state.fuelAmount > 0) {
+      calcDetailsText += ` + ค่าน้ำมัน ${formatInt(state.fuelAmount)}`;
+    }
+
+    const wageTypeLabel = state.salaryType === "monthly" ? "อัตราเงินเดือนเฉลี่ย" : "ค่าจ้างรายวัน";
+    const wageDetailsLabel = state.salaryType === "monthly"
+      ? `เงินเดือนหลัก ${formatInt(state.monthlyRate)} บาท`
+      : `${rateStr} บาท/วัน`;
+
+    const messageText = `👤 ชื่อผู้ทำงาน: ${nameLabel}\n⚙️ ${wageTypeLabel}: ${wageDetailsLabel}\n📅 วันที่คิดเงินได้: ${paidDaysStr} วัน\n💰 ยอดเงินเดือนนี้: ${totalSalaryStr} บาท\n👉 (${calcDetailsText})`;
+
+    showConfirmModal(
+      "📝 ยืนยันความถูกต้องของข้อมูล",
+      messageText,
+      () => {
+        downloadSlip(force, true);
+      },
+      "ใช่, ข้อมูลถูกต้อง",
+      "ไม่ใช่, ขอกลับไปแก้ไข"
     );
     return;
   }
@@ -1183,7 +1358,7 @@ function downloadSlip(force = false) {
   ctx.textAlign = "left";
   ctx.fillStyle = "#475569";
   ctx.font = "500 20px 'Outfit', 'Prompt', sans-serif";
-  ctx.fillText("🟢 วันทำงานปกติ (จ. - ส.)", 70, 530);
+  ctx.fillText("🌲 วันทำงานปกติ (จ. - ส.)", 70, 530);
   ctx.textAlign = "right";
   ctx.fillStyle = "#0f172a";
   ctx.fillText(`${data.weekdayWorked} วัน`, 480, 530);
@@ -1191,15 +1366,27 @@ function downloadSlip(force = false) {
 
   let nextRowY = 575;
 
-  // Table Row: Weekday Holiday (Yellow) (if any)
-  if (data.weekdayHoliday > 0) {
+  // Table Row: Weekday Holiday Paid (Yellow) (if any)
+  if (data.weekdayHolidayPaid > 0) {
     ctx.textAlign = "left";
     ctx.fillStyle = "#d97706";
-    ctx.fillText("🟡 วันหยุดพิเศษ / วันหยุดประจำปี", 70, nextRowY);
+    ctx.fillText("🟡 วันหยุดพิเศษ (ได้เงิน)", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
-    ctx.fillText(`${data.weekdayHoliday} วัน`, 480, nextRowY);
-    ctx.fillText(`${formatCurrencyVal(data.weekdayHolidaySalary)}.-`, 730, nextRowY);
+    ctx.fillText(`${data.weekdayHolidayPaid} วัน`, 480, nextRowY);
+    ctx.fillText(`${formatCurrencyVal(data.weekdayHolidayPaidSalary)}.-`, 730, nextRowY);
+    nextRowY += 45;
+  }
+
+  // Table Row: Weekday Holiday Unpaid (Violet) (if any)
+  if (data.weekdayHolidayUnpaid > 0) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#7c3aed";
+    ctx.fillText("🟣 วันหยุดพิเศษ (ไม่ได้เงิน)", 70, nextRowY);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#64748b";
+    ctx.fillText(`${data.weekdayHolidayUnpaid} วัน`, 480, nextRowY);
+    ctx.fillText(`-${formatCurrencyVal(data.weekdayHolidayUnpaid * data.effectiveDailyRate)}.-`, 730, nextRowY);
     nextRowY += 45;
   }
 
@@ -1207,7 +1394,7 @@ function downloadSlip(force = false) {
   if (data.sundayWorked > 0) {
     ctx.textAlign = "left";
     ctx.fillStyle = "#10b981";
-    ctx.fillText("🟢 วันอาทิตย์ที่มาทำชดเชย", 70, nextRowY);
+    ctx.fillText("🌲 วันอาทิตย์ที่มาทำชดเชย", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
     ctx.fillText(`${data.sundayWorked} วัน`, 480, nextRowY);
@@ -1354,10 +1541,16 @@ function downloadSlip(force = false) {
           statusText = isSunday ? "หยุดพัก" : "หยุดงาน";
           statusColor = "#ffffff";
           drawStroke = false;
-        } else if (status === "holiday") {
+        } else if (status === "holiday" || status === "holiday_paid") {
           cellColor = "#f59e0b";
           textColor = "#ffffff";
-          statusText = "วันหยุดพิเศษ";
+          statusText = "หยุดพิเศษ/ได้เงิน";
+          statusColor = "#ffffff";
+          drawStroke = false;
+        } else if (status === "holiday_unpaid") {
+          cellColor = "#8b5cf6";
+          textColor = "#ffffff";
+          statusText = "หยุดพิเศษ/ไม่ได้";
           statusColor = "#ffffff";
           drawStroke = false;
         } else if (isSunday && state.includeSundays) {
@@ -1412,14 +1605,9 @@ function downloadSlip(force = false) {
   try {
     const filename = `Salary-Slip-${monthName}-${yearBE}-${state.employeeName || 'NoName'}.png`;
     const dataURL = canvas.toDataURL("image/png");
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = dataURL;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    showPreviewModal(dataURL, filename, "📝 พรีวิวสลิปเงินเดือน");
   } catch (err) {
-    console.error("Failed to generate and download image:", err);
+    console.error("Failed to generate image preview:", err);
     alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ กรุณาลองใหม่อีกครั้ง");
   }
 }
@@ -1464,21 +1652,24 @@ function shareToLine(force = false) {
     message += `💰 *อัตราค่าจ้าง:* ${state.dailyRate.toLocaleString()} บาท/วัน\n`;
   }
   message += `--------------------------\n`;
-  message += `🟢 วันทำงานปกติ (จ.-ส.): ${data.weekdayWorked} วัน (${formatCurrencyVal(data.weekdayWorkedSalary)} บาท)\n`;
-  if (data.weekdayHoliday > 0) {
-    message += `🟡 วันหยุดพิเศษ/ประจำปี: ${data.weekdayHoliday} วัน (${formatCurrencyVal(data.weekdayHolidaySalary)} บาท)\n`;
+  message += `🌲 วันทำงานปกติ (จ.-ส.): ${data.weekdayWorked} วัน (${formatCurrencyVal(data.weekdayWorkedSalary)} บาท)\n`;
+  if (data.weekdayHolidayPaid > 0) {
+    message += `🟡 วันหยุดพิเศษ (ได้เงิน): ${data.weekdayHolidayPaid} วัน (${formatCurrencyVal(data.weekdayHolidayPaidSalary)} บาท)\n`;
+  }
+  if (data.weekdayHolidayUnpaid > 0) {
+    message += `🟣 วันหยุดพิเศษ (ไม่ได้เงิน): ${data.weekdayHolidayUnpaid} วัน (หักเงินประมาณ ${formatCurrencyVal(data.weekdayHolidayUnpaid * data.effectiveDailyRate)} บาท)\n`;
   }
   if (data.sundayWorked > 0) {
-    message += `🟢 วันอาทิตย์ชดเชย: ${data.sundayWorked} วัน (${formatCurrencyVal(data.sundayWorkedSalary)} บาท)\n`;
+    message += `🌲 วันอาทิตย์ชดเชย: ${data.sundayWorked} วัน (${formatCurrencyVal(data.sundayWorkedSalary)} บาท)\n`;
   }
   if (state.includeSundays && data.sundayRestPaidCount > 0) {
     message += `🗓️ วันอาทิตย์พิเศษ (พักผ่อน): ${data.sundayRestPaidCount} วัน (${formatCurrencyVal(data.sundayRestSalary)} บาท)\n`;
   }
   if (data.weekdayAbsences > 0) {
-    message += `🔴 วันธรรมดาหยุดงาน: ${data.weekdayAbsences} วัน (โดนหักเงิน)\n`;
+    message += `❤️ วันธรรมดาหยุดงาน: ${data.weekdayAbsences} วัน (โดนหักเงิน)\n`;
   }
   if (state.includeSundays && data.sundayForfeitedCount > 0) {
-    message += `🔴 วันอาทิตย์โดนหักสิทธิ์: ${data.sundayForfeitedCount} วัน (ไม่ชดเชย)\n`;
+    message += `❤️ วันอาทิตย์โดนหักสิทธิ์: ${data.sundayForfeitedCount} วัน (ไม่ชดเชย)\n`;
   }
   if (state.includeFuel) {
     message += `🚗 ค่าน้ำมันพิเศษ: ${data.fuelAmount.toLocaleString()} บาท\n`;
