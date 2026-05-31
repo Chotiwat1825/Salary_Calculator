@@ -80,6 +80,33 @@ let currentMonth = new Date().getMonth(); // 0-11
 let modalCallback = null;
 let activeDateStr = null;
 
+// Helper to determine the default holiday status of a date (without user overrides)
+function getDefaultDayStatus(dateStr) {
+  const parts = dateStr.split("-");
+  const year = parseInt(parts[0]);
+  const month = parseInt(parts[1]); // 1-12
+  const day = parseInt(parts[2]);
+
+  if (year === 2026) {
+    // 1. Paid Holidays (holiday_paid): 1 Jan, 13-15 Apr, 1 May, 31 Dec
+    if ((month === 1 && day === 1) ||
+      (month === 4 && (day === 13 || day === 14 || day === 15)) ||
+      (month === 5 && day === 1) ||
+      (month === 12 && day === 31)) {
+      return "holiday_paid";
+    }
+
+    // 2. Unpaid Holidays (holiday_unpaid): 30 Jul, 12 Aug, 26 Oct, 5 Dec
+    if ((month === 7 && day === 30) ||
+      (month === 8 && day === 12) ||
+      (month === 10 && day === 26) ||
+      (month === 12 && day === 5)) {
+      return "holiday_unpaid";
+    }
+  }
+  return null;
+}
+
 // Helper to determine the holiday/leave status of a date
 function getDayStatus(dateStr) {
   const parts = dateStr.split("-");
@@ -99,17 +126,17 @@ function getDayStatus(dateStr) {
   if (year === 2026) {
     // 1. Paid Holidays (holiday_paid): 1 Jan, 13-15 Apr, 1 May, 31 Dec
     if ((month === 1 && day === 1) ||
-        (month === 4 && (day === 13 || day === 14 || day === 15)) ||
-        (month === 5 && day === 1) ||
-        (month === 12 && day === 31)) {
+      (month === 4 && (day === 13 || day === 14 || day === 15)) ||
+      (month === 5 && day === 1) ||
+      (month === 12 && day === 31)) {
       return "holiday_paid";
     }
 
     // 2. Unpaid Holidays (holiday_unpaid): 30 Jul, 12 Aug, 26 Oct, 5 Dec
     if ((month === 7 && day === 30) ||
-        (month === 8 && day === 12) ||
-        (month === 10 && day === 26) ||
-        (month === 12 && day === 5)) {
+      (month === 8 && day === 12) ||
+      (month === 10 && day === 26) ||
+      (month === 12 && day === 5)) {
       return "holiday_unpaid";
     }
   }
@@ -395,22 +422,22 @@ function initDOM() {
   if (drawerCloseBtn) {
     drawerCloseBtn.addEventListener("click", closeStatusDrawer);
   }
-  
+
   const statusWorkedBtn = document.getElementById("status-worked-btn");
   if (statusWorkedBtn) {
     statusWorkedBtn.addEventListener("click", () => setStatus("worked"));
   }
-  
+
   const statusAbsentBtn = document.getElementById("status-absent-btn");
   if (statusAbsentBtn) {
     statusAbsentBtn.addEventListener("click", () => setStatus("absent"));
   }
-  
+
   const statusHolidayPaidBtn = document.getElementById("status-holiday-paid-btn");
   if (statusHolidayPaidBtn) {
     statusHolidayPaidBtn.addEventListener("click", () => setStatus("holiday_paid"));
   }
-  
+
   const statusHolidayUnpaidBtn = document.getElementById("status-holiday-unpaid-btn");
   if (statusHolidayUnpaidBtn) {
     statusHolidayUnpaidBtn.addEventListener("click", () => setStatus("holiday_unpaid"));
@@ -425,12 +452,12 @@ function initDOM() {
   if (statusPersonalBtn) {
     statusPersonalBtn.addEventListener("click", () => setStatus("personal"));
   }
-  
+
   const statusClearBtn = document.getElementById("status-clear-btn");
   if (statusClearBtn) {
     statusClearBtn.addEventListener("click", () => setStatus(null));
   }
-  
+
   const statusDrawer = document.getElementById("status-drawer");
   if (statusDrawer) {
     statusDrawer.addEventListener("click", (e) => {
@@ -619,17 +646,17 @@ function renderCalendar() {
 // Open Quick Status Selection Drawer
 function openStatusDrawer(dateStr) {
   activeDateStr = dateStr;
-  
+
   const drawer = document.getElementById("status-drawer");
   const dateDisplay = document.getElementById("drawer-date-display");
   if (!drawer || !dateDisplay) return;
-  
+
   // Format Thai date for drawer header
   const parts = dateStr.split("-");
   const year = parseInt(parts[0]) + 543;
   const month = THAI_MONTHS[parseInt(parts[1]) - 1];
   const day = parseInt(parts[2]);
-  
+
   dateDisplay.innerText = `${day} ${month} พ.ศ. ${year}`;
 
   // Update dynamic YTD leave count displays in drawer labels
@@ -658,18 +685,18 @@ function closeStatusDrawer() {
 // Set status of active date
 function setStatus(status) {
   if (!activeDateStr) return;
-  
+
   const monthKey = activeDateStr.substring(0, 7);
   if (!state.months[monthKey]) {
     state.months[monthKey] = {};
   }
-  
+
   if (status === null) {
     delete state.months[monthKey][activeDateStr];
   } else {
     state.months[monthKey][activeDateStr] = status;
   }
-  
+
   saveState();
   closeStatusDrawer();
   renderCalendar();
@@ -747,6 +774,7 @@ function getCalculatedData() {
 
   let monthSickCount = 0;
   let monthPersonalCount = 0;
+  let holidayWorked = 0;
 
   for (let day = 1; day <= totalDays; day++) {
     const dateStr = `${monthKey}-${String(day).padStart(2, '0')}`;
@@ -783,6 +811,10 @@ function getCalculatedData() {
     } else {
       if (status === "worked") {
         weekdayWorked++;
+        const defaultStatus = getDefaultDayStatus(dateStr);
+        if (defaultStatus === "holiday_paid" || defaultStatus === "holiday_unpaid") {
+          holidayWorked++;
+        }
       } else if (status === "absent") {
         weekdayAbsent++;
       } else if (status === "holiday" || status === "holiday_paid") {
@@ -810,11 +842,15 @@ function getCalculatedData() {
   }
 
   const totalSundays = sundayWorked + sundayAbsent + sundayHolidayPaid + sundayHolidayUnpaid + sundayUnmarked +
-                       sundaySickWithin + sundaySickOver + sundayPersonalWithin + sundayPersonalOver;
+    sundaySickWithin + sundaySickOver + sundayPersonalWithin + sundayPersonalOver;
 
   // Absences that trigger Sunday penalty:
   // Weekday normal absences + unmarked weekdays + weekday sick leaves over quota + weekday personal leaves over quota
   const weekdayAbsences = weekdayAbsent + weekdayUnmarked + weekdaySickOver + weekdayPersonalOver;
+
+  // Substitution Days Calculation
+  const restDaysWorked = sundayWorked + holidayWorked;
+  const substitutionDays = Math.min(weekdayAbsences, restDaysWorked);
 
   // Sunday Swap & Deduction Logic
   let sundayPaidCount = 0;
@@ -853,9 +889,9 @@ function getCalculatedData() {
   const isMonthly = state.salaryType === "monthly";
   const rateForMath = isMonthly ? (state.monthlyRate / totalDays) : state.dailyRate;
 
-  const totalPaidDays = weekdayWorked + weekdayHolidayPaid + sundayPaidCount;
-  const totalDeductedDays = weekdayAbsences + sundayForfeitedCount + weekdayHolidayUnpaid + sundayHolidayUnpaid +
-                            weekdaySickWithin + sundaySickWithin + weekdayPersonalWithin + sundayPersonalWithin;
+  const totalPaidDays = weekdayWorked + weekdayHolidayPaid + sundayPaidCount + (state.includeSundays ? substitutionDays : 0);
+  const totalDeductedDays = (weekdayAbsences - (state.includeSundays ? substitutionDays : 0)) + sundayForfeitedCount + weekdayHolidayUnpaid + sundayHolidayUnpaid +
+    weekdaySickWithin + sundaySickWithin + weekdayPersonalWithin + sundayPersonalWithin;
 
   const weekdayWorkedSalary = weekdayWorked * rateForMath;
   const weekdayHolidayPaidSalary = weekdayHolidayPaid * rateForMath;
@@ -912,7 +948,9 @@ function getCalculatedData() {
     monthSickCount,
     monthPersonalCount,
     monthSickOverQuota: weekdaySickOver + sundaySickOver,
-    monthPersonalOverQuota: weekdayPersonalOver + sundayPersonalOver
+    monthPersonalOverQuota: weekdayPersonalOver + sundayPersonalOver,
+    holidayWorked,
+    substitutionDays
   };
 }
 
@@ -948,7 +986,11 @@ function updateSummary() {
   }
 
   // Update breakdown
-  document.getElementById("breakdown-worked-calc").innerText = `${data.weekdayWorked} วัน x ${formattedRate} บาท = ${formatCurrency(data.weekdayWorkedSalary)} บาท`;
+  const isFullyCompensated = data.weekdayAbsences > 0 && data.sundayWorked >= data.weekdayAbsences;
+  const noForfeitedSundays = state.includeSundays && data.sundayForfeitedCount === 0;
+  const displayWorkedDays = data.weekdayWorked + (noForfeitedSundays ? data.substitutionDays : 0);
+  const displayWorkedSalary = displayWorkedDays * data.effectiveDailyRate;
+  document.getElementById("breakdown-worked-calc").innerText = `${displayWorkedDays} วัน x ${formattedRate} บาท = ${formatCurrency(displayWorkedSalary)} บาท`;
 
   // Holiday Paid
   const holidayPaidRow = document.getElementById("breakdown-holiday-paid-row");
@@ -975,25 +1017,73 @@ function updateSummary() {
 
   // Sunday worked
   const sundayWorkedRow = document.getElementById("breakdown-sunday-worked-row");
-  if (data.sundayWorked > 0) {
-    sundayWorkedRow.classList.remove("hidden");
-    document.getElementById("breakdown-sunday-worked-calc").innerText = `${data.sundayWorked} วัน x ${formattedRate} บาท = ${formatCurrency(data.sundayWorkedSalary)} บาท`;
-  } else {
-    sundayWorkedRow.classList.add("hidden");
-  }
 
   // Sunday rest paid
   const restRow = document.getElementById("breakdown-sunday-rest-row");
-  if (state.includeSundays && data.sundayRestPaidCount > 0) {
-    restRow.classList.remove("hidden");
-    document.getElementById("breakdown-sunday-rest-calc").innerText = `${data.sundayRestPaidCount} วัน x ${formattedRate} บาท = ${formatCurrency(data.sundayRestSalary)} บาท`;
-  } else {
-    restRow.classList.add("hidden");
-  }
-
   // Weekday absent
-  const weekdayAbsentDeduction = data.weekdayAbsences * data.effectiveDailyRate;
-  document.getElementById("breakdown-weekday-absent-calc").innerText = `${data.weekdayAbsences} วัน (หักประมาณ ${formatCurrency(weekdayAbsentDeduction)} บาท)`;
+  const weekdayAbsentRow = document.getElementById("breakdown-weekday-absent-row");
+  // Work Substitution (Swapping)
+  const swapRow = document.getElementById("breakdown-swap-row");
+
+  if (noForfeitedSundays) {
+    // Grouped rest days: วันหยุดประจำเดือน
+    if (sundayWorkedRow) sundayWorkedRow.classList.add("hidden");
+    if (weekdayAbsentRow) weekdayAbsentRow.classList.add("hidden");
+
+    if (restRow) {
+      restRow.classList.remove("hidden");
+      restRow.querySelector("span span").innerText = "วันหยุดประจำเดือน:";
+      document.getElementById("breakdown-sunday-rest-calc").innerText = `${data.totalSundays} วัน x ${formattedRate} บาท = ${formatCurrency(data.totalSundays * data.effectiveDailyRate)} บาท`;
+    }
+
+    if (swapRow) {
+      if (isFullyCompensated) {
+        swapRow.classList.remove("hidden");
+        document.getElementById("breakdown-swap-calc").innerText = "มาทำงานชดเชยครบ";
+      } else {
+        swapRow.classList.add("hidden");
+      }
+    }
+  } else {
+    // Restore detail view
+    if (restRow) {
+      restRow.querySelector("span span").innerText = "วันหยุดประจำเดือน:"; // Keep the name consistent
+      if (state.includeSundays && data.sundayRestPaidCount > 0) {
+        restRow.classList.remove("hidden");
+        document.getElementById("breakdown-sunday-rest-calc").innerText = `${data.sundayRestPaidCount} วัน x ${formattedRate} บาท = ${formatCurrency(data.sundayRestSalary)} บาท`;
+      } else {
+        restRow.classList.add("hidden");
+      }
+    }
+
+    if (sundayWorkedRow) {
+      if (data.sundayWorked > 0) {
+        sundayWorkedRow.classList.remove("hidden");
+        document.getElementById("breakdown-sunday-worked-calc").innerText = `${data.sundayWorked} วัน x ${formattedRate} บาท = ${formatCurrency(data.sundayWorkedSalary)} บาท`;
+      } else {
+        sundayWorkedRow.classList.add("hidden");
+      }
+    }
+
+    if (swapRow) {
+      if (data.substitutionDays > 0) {
+        swapRow.classList.remove("hidden");
+        document.getElementById("breakdown-swap-calc").innerText = `ทำแทนไปแล้ว ${data.substitutionDays} วัน`;
+      } else {
+        swapRow.classList.add("hidden");
+      }
+    }
+
+    if (weekdayAbsentRow) {
+      if (data.weekdayAbsences > 0) {
+        weekdayAbsentRow.classList.remove("hidden");
+        const weekdayAbsentDeduction = data.weekdayAbsences * data.effectiveDailyRate;
+        document.getElementById("breakdown-weekday-absent-calc").innerText = `${data.weekdayAbsences} วัน (หักประมาณ ${formatCurrency(weekdayAbsentDeduction)} บาท)`;
+      } else {
+        weekdayAbsentRow.classList.add("hidden");
+      }
+    }
+  }
 
   // Sunday forfeited
   const forfeitedRow = document.getElementById("breakdown-sunday-forfeited-row");
@@ -1492,6 +1582,20 @@ function downloadSlip(force = false, detailsConfirmed = false) {
       : `${rateStr} บาท/วัน`;
 
     let messageText = `👤 ชื่อผู้ทำงาน: ${nameLabel}\n⚙️ ${wageTypeLabel}: ${wageDetailsLabel}\n📅 วันที่คิดเงินได้: ${paidDaysStr} วัน\n💰 ยอดเงินเดือนนี้: ${totalSalaryStr} บาท\n👉 (${calcDetailsText})`;
+    const isFullyCompensated = data.weekdayAbsences > 0 && data.sundayWorked >= data.weekdayAbsences;
+    const noForfeitedSundays = state.includeSundays && data.sundayForfeitedCount === 0;
+    if (noForfeitedSundays) {
+      messageText += `\n🗓️ วันหยุดประจำเดือน: ${data.totalSundays} วัน`;
+      if (isFullyCompensated) {
+        messageText += `\n🔄 สลับวันทำงาน (ทำแทน): มาทำงานชดเชยครบ`;
+      }
+    } else {
+      if (isFullyCompensated) {
+        messageText += `\n🔄 สลับวันทำงาน (ทำแทน): มาทำงานชดเชยครบ`;
+      } else if (data.substitutionDays > 0) {
+        messageText += `\n🔄 สลับวันทำงาน (ทำแทน): ทำแทนวันหยุดแล้ว ${data.substitutionDays} วัน`;
+      }
+    }
     if (data.monthSickCount > 0 || data.monthPersonalCount > 0) {
       messageText += `\n🩹 ลาป่วยเดือนนี้: ${data.monthSickCount} วัน (สะสมปีนี้ ${data.sickYTD}/3 วัน)`;
       messageText += `\n📝 ลากิจเดือนนี้: ${data.monthPersonalCount} วัน (สะสมปีนี้ ${data.personalYTD}/3 วัน)`;
@@ -1518,9 +1622,36 @@ function downloadSlip(force = false, detailsConfirmed = false) {
       : val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
-  // 1. Set Canvas HD resolution for crisp printing/saving (800 x 1600 px - expanded height for large calendar + text)
+  // Calculate the height dynamically based on active rows to prevent layout overflow or gaps
+  const isFullyCompensated = data.weekdayAbsences > 0 && data.sundayWorked >= data.weekdayAbsences;
+  const noForfeitedSundays = state.includeSundays && data.sundayForfeitedCount === 0;
+
+  let tableRowCount = 1; // Weekday Worked is always there
+  if (data.weekdayHolidayPaid > 0) tableRowCount++;
+  if (data.weekdayHolidayUnpaid > 0) tableRowCount++;
+  if (data.monthSickCount > 0) tableRowCount++;
+  if (data.monthPersonalCount > 0) tableRowCount++;
+
+  if (noForfeitedSundays) {
+    tableRowCount++; // For "วันหยุดประจำเดือน"
+    if (isFullyCompensated) tableRowCount++; // For "มาทำงานชดเชยครบ"
+  } else {
+    // Detail view
+    if (data.sundayWorked > 0) tableRowCount++;
+    if (state.includeSundays && data.sundayRestPaidCount > 0) tableRowCount++;
+    if (data.weekdayAbsences > 0) tableRowCount++;
+    if (state.includeSundays && data.sundayForfeitedCount > 0) tableRowCount++;
+  }
+
+  if (state.includeFuel) tableRowCount++;
+
+  const estimatedCalY = 775 + 45 * (tableRowCount - 1);
+  const estimatedCalH = 470;
+  const finalCanvasHeight = estimatedCalY + estimatedCalH + 70; // 70px padding for footer
+
+  // 1. Set Canvas HD resolution for crisp printing/saving
   canvas.width = 800;
-  canvas.height = 1600;
+  canvas.height = finalCanvasHeight;
 
   // Clear canvas
   ctx.fillStyle = "#ffffff";
@@ -1567,8 +1698,8 @@ function downloadSlip(force = false, detailsConfirmed = false) {
   ctx.fillStyle = "#e2e8f0";
   ctx.fillText(`ประจำเดือน ${monthName} พ.ศ. ${yearBE}`, 400, 115);
 
-  // Body Information Card Background (Increased height to 240px)
-  drawRoundRect(40, 190, 720, 240, 16, "#ffffff", "#e2e8f0", 1.5);
+  // Body Information Card Background (Increased height to 280px to accommodate substitution line)
+  drawRoundRect(40, 190, 720, 280, 16, "#ffffff", "#e2e8f0", 1.5);
 
   // Worker Info
   ctx.textAlign = "left";
@@ -1605,32 +1736,51 @@ function downloadSlip(force = false, detailsConfirmed = false) {
   }
   ctx.restore();
 
-  // Summary Table Header (Adjusted down)
+  // Substitution label
+  ctx.fillStyle = "#475569";
+  ctx.font = "20px 'Outfit', 'Prompt', sans-serif";
+  ctx.fillText(`🔄 การทำงานชดเชย (ทำแทน): `, 70, 435);
+  const subX = 70 + ctx.measureText(`🔄 การทำงานชดเชย (ทำแทน): `).width;
+  ctx.save();
+  ctx.font = "bold 20px 'Outfit', 'Prompt', sans-serif";
+  if (data.substitutionDays > 0) {
+    ctx.fillStyle = "#4f46e5"; // Indigo
+    ctx.fillText(`ทำแทนวันหยุดแล้ว ${data.substitutionDays} วัน`, subX, 435);
+  } else {
+    ctx.fillStyle = "#64748b";
+    ctx.fillText("ไม่มี", subX, 435);
+  }
+  ctx.restore();
+
+  // Summary Table Header (Adjusted down by 40px)
   ctx.fillStyle = "#0f172a";
   ctx.font = "bold 22px 'Outfit', 'Prompt', sans-serif";
-  ctx.fillText("รายละเอียด", 70, 470);
+  ctx.fillText("รายละเอียด", 70, 510);
   ctx.textAlign = "right";
-  ctx.fillText("จำนวน", 480, 470);
-  ctx.fillText("รวมเงิน (บาท)", 730, 470);
+  ctx.fillText("จำนวน", 520, 510);
+  ctx.fillText("รวมเงิน (บาท)", 730, 510);
 
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(40, 490);
-  ctx.lineTo(760, 490);
+  ctx.moveTo(40, 530);
+  ctx.lineTo(760, 530);
   ctx.stroke();
 
   // Table Row 1: Weekday Worked
+  const displayWorkedDays = data.weekdayWorked + (noForfeitedSundays ? data.substitutionDays : 0);
+  const displayWorkedSalary = displayWorkedDays * data.effectiveDailyRate;
+
   ctx.textAlign = "left";
   ctx.fillStyle = "#475569";
   ctx.font = "500 20px 'Outfit', 'Prompt', sans-serif";
-  ctx.fillText("🌲 วันทำงานปกติ (จ. - ส.)", 70, 530);
+  ctx.fillText("🌲 วันทำงานปกติ ", 70, 570);
   ctx.textAlign = "right";
   ctx.fillStyle = "#0f172a";
-  ctx.fillText(`${data.weekdayWorked} วัน`, 480, 530);
-  ctx.fillText(`${formatCurrencyVal(data.weekdayWorkedSalary)}.-`, 730, 530);
+  ctx.fillText(`${displayWorkedDays} วัน`, 520, 570);
+  ctx.fillText(`${formatCurrencyVal(displayWorkedSalary)}.-`, 730, 570);
 
-  let nextRowY = 575;
+  let nextRowY = 615;
 
   // Table Row: Weekday Holiday Paid (Yellow) (if any)
   if (data.weekdayHolidayPaid > 0) {
@@ -1639,7 +1789,7 @@ function downloadSlip(force = false, detailsConfirmed = false) {
     ctx.fillText("🟡 วันหยุดพิเศษ (ได้เงิน)", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
-    ctx.fillText(`${data.weekdayHolidayPaid} วัน`, 480, nextRowY);
+    ctx.fillText(`${data.weekdayHolidayPaid} วัน`, 520, nextRowY);
     ctx.fillText(`${formatCurrencyVal(data.weekdayHolidayPaidSalary)}.-`, 730, nextRowY);
     nextRowY += 45;
   }
@@ -1651,7 +1801,7 @@ function downloadSlip(force = false, detailsConfirmed = false) {
     ctx.fillText("🟣 วันหยุดพิเศษ (ไม่ได้เงิน)", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#64748b";
-    ctx.fillText(`${data.weekdayHolidayUnpaid} วัน`, 480, nextRowY);
+    ctx.fillText(`${data.weekdayHolidayUnpaid} วัน`, 520, nextRowY);
     ctx.fillText(`-${formatCurrencyVal(data.weekdayHolidayUnpaid * data.effectiveDailyRate)}.-`, 730, nextRowY);
     nextRowY += 45;
   }
@@ -1663,8 +1813,7 @@ function downloadSlip(force = false, detailsConfirmed = false) {
     ctx.fillText("🩹 ลาป่วย", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
-    let quotaText = data.monthSickOverQuota > 0 ? `เกินสิทธิ์ ${data.monthSickOverQuota} วัน` : "ในสิทธิ์";
-    ctx.fillText(`${data.monthSickCount} วัน / สะสม ${data.sickYTD} วัน (${quotaText})`, 480, nextRowY);
+    ctx.fillText(`${data.monthSickCount} วัน / สะสม ${data.sickYTD} วัน`, 520, nextRowY);
     ctx.fillStyle = "#f43f5e";
     ctx.fillText(`-${formatCurrencyVal(data.monthSickCount * data.effectiveDailyRate)}.-`, 730, nextRowY);
     nextRowY += 45;
@@ -1677,47 +1826,66 @@ function downloadSlip(force = false, detailsConfirmed = false) {
     ctx.fillText("📝 ลากิจ", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
-    let quotaText = data.monthPersonalOverQuota > 0 ? `เกินสิทธิ์ ${data.monthPersonalOverQuota} วัน` : "ในสิทธิ์";
-    ctx.fillText(`${data.monthPersonalCount} วัน / สะสม ${data.personalYTD} วัน (${quotaText})`, 480, nextRowY);
+    ctx.fillText(`${data.monthPersonalCount} วัน / สะสม ${data.personalYTD} วัน`, 520, nextRowY);
     ctx.fillStyle = "#f43f5e";
     ctx.fillText(`-${formatCurrencyVal(data.monthPersonalCount * data.effectiveDailyRate)}.-`, 730, nextRowY);
     nextRowY += 45;
   }
 
-  // Table Row 2: Sunday Worked (if any)
-  if (data.sundayWorked > 0) {
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#10b981";
-    ctx.fillText("🌲 วันอาทิตย์ที่มาทำชดเชย", 70, nextRowY);
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText(`${data.sundayWorked} วัน`, 480, nextRowY);
-    ctx.fillText(`${formatCurrencyVal(data.sundayWorkedSalary)}.-`, 730, nextRowY);
-    nextRowY += 45;
-  }
-
-  // Table Row 3: Sunday Rest Paid (if any)
-  if (state.includeSundays && data.sundayRestPaidCount > 0) {
+  // Table Row 2: Sunday Worked / Work Substitution / Paid Sundays
+  if (noForfeitedSundays) {
     ctx.textAlign = "left";
     ctx.fillStyle = "#4f46e5";
-    ctx.fillText("🗓️ วันอาทิตย์พิเศษที่ได้เงิน (พักผ่อน)", 70, nextRowY);
+    ctx.fillText("🗓️ วันหยุดประจำเดือน", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
-    ctx.fillText(`${data.sundayRestPaidCount} วัน`, 480, nextRowY);
-    ctx.fillText(`${formatCurrencyVal(data.sundayRestSalary)}.-`, 730, nextRowY);
+    ctx.fillText(`${data.totalSundays} วัน`, 520, nextRowY);
+    ctx.fillText(`${formatCurrencyVal(data.totalSundays * data.effectiveDailyRate)}.-`, 730, nextRowY);
     nextRowY += 45;
-  }
 
-  // Table Row 4: Weekday Absences (Deductions)
-  if (data.weekdayAbsences > 0) {
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#f43f5e";
-    ctx.fillText("🔴 วันธรรมดาที่หยุดงาน (โดนหักเงิน)", 70, nextRowY);
-    ctx.textAlign = "right";
-    ctx.fillStyle = "#64748b";
-    ctx.fillText(`${data.weekdayAbsences} วัน`, 480, nextRowY);
-    ctx.fillText(`-${formatCurrencyVal(data.weekdayAbsences * data.effectiveDailyRate)}.-`, 730, nextRowY);
-    nextRowY += 45;
+    if (isFullyCompensated) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#4f46e5"; // Indigo for swap info
+      ctx.fillText("🔄 มาทำงานชดเชยครบ", 70, nextRowY);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText("ชดเชยครบ", 520, nextRowY);
+      ctx.fillText("0.-", 730, nextRowY);
+      nextRowY += 45;
+    }
+  } else {
+    if (data.sundayWorked > 0) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#10b981";
+      ctx.fillText("🌲 วันอาทิตย์ที่มาทำชดเชย", 70, nextRowY);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(`${data.sundayWorked} วัน`, 520, nextRowY);
+      ctx.fillText(`${formatCurrencyVal(data.sundayWorkedSalary)}.-`, 730, nextRowY);
+      nextRowY += 45;
+    }
+
+    if (state.includeSundays && data.sundayRestPaidCount > 0) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#4f46e5";
+      ctx.fillText("🗓️ วันหยุดประจำเดือน (พักผ่อน)", 70, nextRowY);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(`${data.sundayRestPaidCount} วัน`, 520, nextRowY);
+      ctx.fillText(`${formatCurrencyVal(data.sundayRestSalary)}.-`, 730, nextRowY);
+      nextRowY += 45;
+    }
+
+    if (!isFullyCompensated && data.weekdayAbsences > 0) {
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#f43f5e";
+      ctx.fillText("🔴 วันธรรมดาที่หยุดงาน (โดนหักเงิน)", 70, nextRowY);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(`${data.weekdayAbsences} วัน`, 520, nextRowY);
+      ctx.fillText(`-${formatCurrencyVal(data.weekdayAbsences * data.effectiveDailyRate)}.-`, 730, nextRowY);
+      nextRowY += 45;
+    }
   }
 
   // Table Row 5: Sunday Forfeited (Deductions)
@@ -1727,7 +1895,7 @@ function downloadSlip(force = false, detailsConfirmed = false) {
     ctx.fillText("🔴 วันอาทิตย์ที่โดนหักสิทธิ์ (ไม่ชดเชย)", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#64748b";
-    ctx.fillText(`${data.sundayForfeitedCount} วัน`, 480, nextRowY);
+    ctx.fillText(`${data.sundayForfeitedCount} วัน`, 520, nextRowY);
     ctx.fillText(`-${formatCurrencyVal(data.sundayForfeitedCount * data.effectiveDailyRate)}.-`, 730, nextRowY);
     nextRowY += 45;
   }
@@ -1739,7 +1907,7 @@ function downloadSlip(force = false, detailsConfirmed = false) {
     ctx.fillText("🚗 ค่าน้ำมันพิเศษประจำเดือน", 70, nextRowY);
     ctx.textAlign = "right";
     ctx.fillStyle = "#0f172a";
-    ctx.fillText("คงที่", 480, nextRowY);
+    ctx.fillText("คงที่", 520, nextRowY);
     ctx.fillText(`${data.fuelAmount.toLocaleString()}.-`, 730, nextRowY);
     nextRowY += 45;
   }
@@ -1904,7 +2072,7 @@ function downloadSlip(force = false, detailsConfirmed = false) {
   ctx.textAlign = "center";
   ctx.fillStyle = "#94a3b8";
   ctx.font = "italic 15px 'Outfit', 'Prompt', sans-serif";
-  ctx.fillText("สร้างโดย: แอปพลิเคชันคำนวณเงินเดือนมือถือ (ออฟไลน์)", 400, 1570);
+  ctx.fillText("สร้างโดย: แอปพลิเคชันคำนวณเงินเดือนมือถือ (ออฟไลน์)", 400, calY + calH + 40);
 
   // Trigger download of PNG image
   try {
@@ -1947,6 +2115,11 @@ function shareToLine(force = false) {
       : val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
+  const isFullyCompensated = data.weekdayAbsences > 0 && data.sundayWorked >= data.weekdayAbsences;
+  const noForfeitedSundays = state.includeSundays && data.sundayForfeitedCount === 0;
+  const displayWorkedDays = data.weekdayWorked + (noForfeitedSundays ? data.substitutionDays : 0);
+  const displayWorkedSalary = displayWorkedDays * data.effectiveDailyRate;
+
   // Format message
   let message = `📋 *ใบสรุปงานและเงินเดือน*\n`;
   message += `👤 *ผู้ปฏิบัติงาน:* ${nameLabel}\n`;
@@ -1957,7 +2130,7 @@ function shareToLine(force = false) {
     message += `💰 *อัตราค่าจ้าง:* ${state.dailyRate.toLocaleString()} บาท/วัน\n`;
   }
   message += `--------------------------\n`;
-  message += `🌲 วันทำงานปกติ (จ.-ส.): ${data.weekdayWorked} วัน (${formatCurrencyVal(data.weekdayWorkedSalary)} บาท)\n`;
+  message += `🌲 วันทำงานปกติ : ${displayWorkedDays} วัน (${formatCurrencyVal(displayWorkedSalary)} บาท)\n`;
   if (data.weekdayHolidayPaid > 0) {
     message += `🟡 วันหยุดพิเศษ (ได้เงิน): ${data.weekdayHolidayPaid} วัน (${formatCurrencyVal(data.weekdayHolidayPaidSalary)} บาท)\n`;
   }
@@ -1972,20 +2145,33 @@ function shareToLine(force = false) {
     let overText = data.monthPersonalOverQuota > 0 ? ` (เกินสิทธิ์ ${data.monthPersonalOverQuota} วัน)` : "";
     message += `📝 ลากิจ: ${data.monthPersonalCount} วัน / สะสมปีนี้ ${data.personalYTD} วัน${overText}\n`;
   }
-  if (data.sundayWorked > 0) {
-    message += `🌲 วันอาทิตย์ชดเชย: ${data.sundayWorked} วัน (${formatCurrencyVal(data.sundayWorkedSalary)} บาท)\n`;
-  }
-  if (state.includeSundays && data.sundayRestPaidCount > 0) {
-    message += `🗓️ วันอาทิตย์พิเศษ (พักผ่อน): ${data.sundayRestPaidCount} วัน (${formatCurrencyVal(data.sundayRestSalary)} บาท)\n`;
-  }
-  if (data.weekdayAbsences > 0) {
-    message += `❤️ วันธรรมดาหยุดงาน: ${data.weekdayAbsences} วัน (โดนหักเงิน)\n`;
-  }
-  if (state.includeSundays && data.sundayForfeitedCount > 0) {
-    message += `❤️ วันอาทิตย์โดนหักสิทธิ์: ${data.sundayForfeitedCount} วัน (ไม่ชดเชย)\n`;
+
+  if (noForfeitedSundays) {
+    message += `🗓️ วันหยุดประจำเดือน: ${data.totalSundays} วัน (${formatCurrencyVal(data.totalSundays * data.effectiveDailyRate)} บาท)\n`;
+    if (isFullyCompensated) {
+      message += `🔄 *มาทำงานชดเชยครบ*\n`;
+    }
+  } else {
+    if (data.sundayWorked > 0) {
+      message += `🌲 วันอาทิตย์ชดเชย: ${data.sundayWorked} วัน (${formatCurrencyVal(data.sundayWorkedSalary)} บาท)\n`;
+    }
+    if (state.includeSundays && data.sundayRestPaidCount > 0) {
+      message += `🗓️ วันหยุดประจำเดือน (พักผ่อน): ${data.sundayRestPaidCount} วัน (${formatCurrencyVal(data.sundayRestSalary)} บาท)\n`;
+    }
+    if (!isFullyCompensated && data.weekdayAbsences > 0) {
+      message += `❤️ วันธรรมดาหยุดงาน: ${data.weekdayAbsences} วัน (โดนหักเงิน)\n`;
+    }
+    if (state.includeSundays && data.sundayForfeitedCount > 0) {
+      message += `❤️ วันอาทิตย์โดนหักสิทธิ์: ${data.sundayForfeitedCount} วัน (ไม่ชดเชย)\n`;
+    }
   }
   if (state.includeFuel) {
     message += `🚗 ค่าน้ำมันพิเศษ: ${data.fuelAmount.toLocaleString()} บาท\n`;
+  }
+  if (isFullyCompensated) {
+    message += `🔄 *สลับวันทำงาน (ทำแทน):* มาทำงานชดเชยครบ\n`;
+  } else if (data.substitutionDays > 0) {
+    message += `🔄 *สลับวันทำงาน (ทำแทน):* ทำแทนวันหยุดแล้ว ${data.substitutionDays} วัน\n`;
   }
   message += `--------------------------\n`;
   message += `📌 *สถานะอาทิตย์พิเศษ:* ${state.includeSundays ? (data.uncompensatedAbsences > 0 ? `โดนหักสิทธิ์อาทิตย์พักผ่อน (ค้างชดเชย ${data.uncompensatedAbsences} วัน)` : "ได้รับสิทธิ์ครบถ้วน") : "ปิดระบบอาทิตย์พิเศษ"}\n`;
