@@ -579,29 +579,29 @@ function renderCalendar() {
 
     if (status === "worked") {
       cell.classList.add("day-worked");
-      indicatorSpan.innerText = "🌲 ทำงาน";
+      indicatorSpan.innerText = "ทำงาน";
     } else if (status === "absent") {
       cell.classList.add("day-absent");
-      indicatorSpan.innerText = "❤️ หยุด";
+      indicatorSpan.innerText = "หยุด";
     } else if (status === "holiday" || status === "holiday_paid") {
       cell.classList.add("day-holiday-paid");
-      indicatorSpan.innerText = "🟡 ได้เงิน";
+      indicatorSpan.innerText = "ได้เงิน";
     } else if (status === "holiday_unpaid") {
       cell.classList.add("day-holiday-unpaid");
-      indicatorSpan.innerText = "🟣 ไม่ได้เงิน";
+      indicatorSpan.innerText = "ไม่ได้เงิน";
     } else if (status === "sick") {
       cell.classList.add("day-sick");
-      indicatorSpan.innerText = "🩹 ลาป่วย";
+      indicatorSpan.innerText = "ลาป่วย";
     } else if (status === "personal") {
       cell.classList.add("day-personal");
-      indicatorSpan.innerText = "📝 ลากิจ";
+      indicatorSpan.innerText = "ลากิจ";
     } else {
       cell.classList.add("day-unmarked");
       if (isSunday) {
         cell.classList.add("is-sunday");
         indicatorSpan.innerText = "อาทิตย์";
       } else {
-        indicatorSpan.innerText = "⚪ -";
+        indicatorSpan.innerText = "-";
       }
     }
 
