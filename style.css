@@ -28,6 +28,16 @@
   --state-holiday-unpaid-light: #f5f3ff;  /* Violet 50 */
   --state-holiday-unpaid-text: #ffffff;
   
+  --state-sick-bg: #0ea5e9;       /* Sky 500 */
+  --state-sick-hover: #0284c7;    /* Sky 600 */
+  --state-sick-light: #f0f9ff;    /* Sky 50 */
+  --state-sick-text: #ffffff;
+
+  --state-personal-bg: #ec4899;   /* Pink 500 */
+  --state-personal-hover: #db2777;/* Pink 600 */
+  --state-personal-light: #fdf2f8;/* Pink 50 */
+  --state-personal-text: #ffffff;
+
   --sunday-color: #d97706;        /* Amber 600 */
   --sunday-bg-tint: #fffbeb;      /* Amber 50 */
   
@@ -175,6 +185,32 @@ html, body {
   .day-cell.day-holiday-unpaid:hover {
     background-color: var(--state-holiday-unpaid-hover);
     border-color: var(--state-holiday-unpaid-hover);
+  }
+}
+
+.day-cell.day-sick {
+  background-color: var(--state-sick-bg);
+  border-color: var(--state-sick-bg);
+  color: var(--state-sick-text);
+  box-shadow: 0 4px 10px rgba(14, 165, 233, 0.2);
+}
+@media (hover: hover) {
+  .day-cell.day-sick:hover {
+    background-color: var(--state-sick-hover);
+    border-color: var(--state-sick-hover);
+  }
+}
+
+.day-cell.day-personal {
+  background-color: var(--state-personal-bg);
+  border-color: var(--state-personal-bg);
+  color: var(--state-personal-text);
+  box-shadow: 0 4px 10px rgba(236, 72, 153, 0.2);
+}
+@media (hover: hover) {
+  .day-cell.day-personal:hover {
+    background-color: var(--state-personal-hover);
+    border-color: var(--state-personal-hover);
   }
 }
 
@@ -454,6 +490,22 @@ html, body {
 }
 .drawer-option-btn.btn-holiday-unpaid:hover {
   background-color: var(--state-holiday-unpaid-hover);
+}
+
+.drawer-option-btn.btn-sick {
+  background-color: var(--state-sick-bg);
+  color: var(--state-sick-text);
+}
+.drawer-option-btn.btn-sick:hover {
+  background-color: var(--state-sick-hover);
+}
+
+.drawer-option-btn.btn-personal {
+  background-color: var(--state-personal-bg);
+  color: var(--state-personal-text);
+}
+.drawer-option-btn.btn-personal:hover {
+  background-color: var(--state-personal-hover);
 }
 
 .drawer-option-btn.btn-clear {
