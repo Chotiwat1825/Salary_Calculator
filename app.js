@@ -78,6 +78,7 @@ let currentMonth = new Date().getMonth(); // 0-11
 
 // Modal Dialog Helpers
 let modalCallback = null;
+let activeDateStr = null;
 
 /* ----------------------------------------------------
    INITIALIZATION
@@ -352,6 +353,46 @@ function initDOM() {
   navSummary.addEventListener("click", () => switchTab(navSummary, tabSummaryContent));
   navSettings.addEventListener("click", () => switchTab(navSettings, tabSettingsContent));
 
+  // Quick Status Selector Drawer Bindings
+  const drawerCloseBtn = document.getElementById("drawer-close-btn");
+  if (drawerCloseBtn) {
+    drawerCloseBtn.addEventListener("click", closeStatusDrawer);
+  }
+  
+  const statusWorkedBtn = document.getElementById("status-worked-btn");
+  if (statusWorkedBtn) {
+    statusWorkedBtn.addEventListener("click", () => setStatus("worked"));
+  }
+  
+  const statusAbsentBtn = document.getElementById("status-absent-btn");
+  if (statusAbsentBtn) {
+    statusAbsentBtn.addEventListener("click", () => setStatus("absent"));
+  }
+  
+  const statusHolidayPaidBtn = document.getElementById("status-holiday-paid-btn");
+  if (statusHolidayPaidBtn) {
+    statusHolidayPaidBtn.addEventListener("click", () => setStatus("holiday_paid"));
+  }
+  
+  const statusHolidayUnpaidBtn = document.getElementById("status-holiday-unpaid-btn");
+  if (statusHolidayUnpaidBtn) {
+    statusHolidayUnpaidBtn.addEventListener("click", () => setStatus("holiday_unpaid"));
+  }
+  
+  const statusClearBtn = document.getElementById("status-clear-btn");
+  if (statusClearBtn) {
+    statusClearBtn.addEventListener("click", () => setStatus(null));
+  }
+  
+  const statusDrawer = document.getElementById("status-drawer");
+  if (statusDrawer) {
+    statusDrawer.addEventListener("click", (e) => {
+      if (e.target === statusDrawer) {
+        closeStatusDrawer();
+      }
+    });
+  }
+
   // Set initial UI state for Salary Type
   setSalaryType(state.salaryType, false);
 }
@@ -514,38 +555,59 @@ function renderCalendar() {
 
     cell.appendChild(indicatorSpan);
 
-    // Click handler to toggle status
+    // Click handler to open status selection drawer
     cell.addEventListener("click", () => {
-      toggleDay(dateStr);
+      openStatusDrawer(dateStr);
     });
 
     grid.appendChild(cell);
   }
 }
 
-// Toggle Cycle: Default/Unmarked -> Worked (🌲) -> Absent (❤️) -> Holiday Paid (🟡) -> Holiday Unpaid (🟣) -> Worked (🌲)
-function toggleDay(dateStr) {
-  const monthKey = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+// Open Quick Status Selection Drawer
+function openStatusDrawer(dateStr) {
+  activeDateStr = dateStr;
+  
+  const drawer = document.getElementById("status-drawer");
+  const dateDisplay = document.getElementById("drawer-date-display");
+  if (!drawer || !dateDisplay) return;
+  
+  // Format Thai date for drawer header
+  const parts = dateStr.split("-");
+  const year = parseInt(parts[0]) + 543;
+  const month = THAI_MONTHS[parseInt(parts[1]) - 1];
+  const day = parseInt(parts[2]);
+  
+  dateDisplay.innerText = `${day} ${month} พ.ศ. ${year}`;
+  drawer.classList.remove("hidden");
+}
 
+// Close Quick Status Selection Drawer
+function closeStatusDrawer() {
+  const drawer = document.getElementById("status-drawer");
+  if (drawer) {
+    drawer.classList.add("hidden");
+  }
+  activeDateStr = null;
+}
+
+// Set status of active date
+function setStatus(status) {
+  if (!activeDateStr) return;
+  
+  const monthKey = activeDateStr.substring(0, 7);
   if (!state.months[monthKey]) {
     state.months[monthKey] = {};
   }
-
-  const currentStatus = state.months[monthKey][dateStr];
-
-  if (!currentStatus) {
-    state.months[monthKey][dateStr] = "worked";
-  } else if (currentStatus === "worked") {
-    state.months[monthKey][dateStr] = "absent";
-  } else if (currentStatus === "absent") {
-    state.months[monthKey][dateStr] = "holiday_paid";
-  } else if (currentStatus === "holiday" || currentStatus === "holiday_paid") {
-    state.months[monthKey][dateStr] = "holiday_unpaid";
-  } else if (currentStatus === "holiday_unpaid") {
-    state.months[monthKey][dateStr] = "worked";
+  
+  if (status === null) {
+    delete state.months[monthKey][activeDateStr];
+  } else {
+    state.months[monthKey][activeDateStr] = status;
   }
-
+  
   saveState();
+  closeStatusDrawer();
   renderCalendar();
   updateSummary();
 }

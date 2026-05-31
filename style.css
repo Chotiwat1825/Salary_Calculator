@@ -331,3 +331,136 @@ html, body {
     border-radius: 10px;
   }
 }
+
+/* Quick Selector Drawer (iOS style action sheet sliding from bottom) */
+.drawer-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(15, 23, 42, 0.4);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 15000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: opacity 0.3s ease;
+}
+
+.drawer-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.drawer-box {
+  background-color: var(--bg-card);
+  width: 100%;
+  max-width: 500px;
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+  padding: 24px 20px 34px 20px;
+  box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.1);
+  transform: translateY(0);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+}
+
+.drawer-overlay.hidden .drawer-box {
+  transform: translateY(100%);
+}
+
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid var(--border-color);
+}
+
+.drawer-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.btn-close-drawer {
+  background: none;
+  border: none;
+  font-size: 28px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.drawer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.drawer-option-btn {
+  width: 100%;
+  height: 52px;
+  border: none;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: all 0.2s;
+  box-shadow: var(--shadow-sm);
+  box-sizing: border-box;
+}
+
+.drawer-option-btn:active {
+  transform: scale(0.97);
+}
+
+.drawer-option-btn.btn-worked {
+  background-color: var(--state-worked-bg);
+  color: var(--state-worked-text);
+}
+.drawer-option-btn.btn-worked:hover {
+  background-color: var(--state-worked-hover);
+}
+
+.drawer-option-btn.btn-absent {
+  background-color: var(--state-absent-bg);
+  color: var(--state-absent-text);
+}
+.drawer-option-btn.btn-absent:hover {
+  background-color: var(--state-absent-hover);
+}
+
+.drawer-option-btn.btn-holiday-paid {
+  background-color: var(--state-holiday-bg);
+  color: var(--state-holiday-text);
+}
+.drawer-option-btn.btn-holiday-paid:hover {
+  background-color: var(--state-holiday-hover);
+}
+
+.drawer-option-btn.btn-holiday-unpaid {
+  background-color: var(--state-holiday-unpaid-bg);
+  color: var(--state-holiday-unpaid-text);
+}
+.drawer-option-btn.btn-holiday-unpaid:hover {
+  background-color: var(--state-holiday-unpaid-hover);
+}
+
+.drawer-option-btn.btn-clear {
+  background-color: #f1f5f9;
+  color: #475569;
+  border: 1.5px solid var(--border-color);
+}
+.drawer-option-btn.btn-clear:hover {
+  background-color: #e2e8f0;
+}

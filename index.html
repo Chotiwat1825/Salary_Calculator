@@ -315,12 +315,12 @@
 
   <!-- Dialog for Confirmations (Elderly-friendly modal style) -->
   <div id="confirm-modal" class="modal-overlay hidden">
-    <div class="bg-white rounded-3xl p-6 min-[380px]:p-8 w-full max-w-[400px] shadow-2xl text-center border border-slate-100 modal-box">
-      <h3 id="modal-title" class="text-xl min-[380px]:text-2xl font-bold font-prompt text-slate-800 mb-3">⚠️ ยืนยันการลบ?</h3>
-      <p id="modal-message" class="text-sm min-[380px]:text-base text-slate-600 mb-6 font-prompt leading-relaxed whitespace-pre-line"></p>
-      <div class="flex gap-3">
-        <button id="modal-cancel-btn" class="flex-1 h-12 font-prompt font-bold text-base rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 active:scale-95 transition-all duration-150 cursor-pointer">ยกเลิก</button>
-        <button id="modal-confirm-btn" class="flex-1 h-12 font-prompt font-bold text-base rounded-xl bg-rose-500 hover:bg-rose-600 text-white active:scale-95 transition-all duration-150 cursor-pointer">ใช่, ฉันต้องการลบ</button>
+    <div class="bg-white rounded-3xl p-8 w-full max-w-[420px] shadow-[0_20px_50px_rgba(0,0,0,0.15)] text-center border border-slate-100 modal-box">
+      <h3 id="modal-title" class="text-2xl font-extrabold font-prompt text-slate-900 mb-4 tracking-tight">⚠️ ยืนยันการลบ?</h3>
+      <p id="modal-message" class="text-[16px] min-[380px]:text-[17px] text-slate-800 font-prompt font-medium mb-8 leading-relaxed whitespace-pre-line"></p>
+      <div class="flex flex-col min-[380px]:flex-row gap-3">
+        <button id="modal-cancel-btn" class="flex-1 h-[54px] font-prompt font-bold text-base rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 active:scale-95 transition-all duration-150 cursor-pointer">ยกเลิก</button>
+        <button id="modal-confirm-btn" class="flex-1 h-[54px] font-prompt font-bold text-base rounded-2xl bg-rose-500 hover:bg-rose-600 text-white active:scale-95 transition-all duration-150 cursor-pointer">ใช่, ฉันต้องการลบ</button>
       </div>
     </div>
   </div>
@@ -342,6 +342,33 @@
 
   <!-- Invisible Canvas for Generating the Slip Image -->
   <canvas id="slip-canvas" class="hidden-canvas"></canvas>
+
+  <!-- Quick Status Selector Drawer (Bottom Sheet) -->
+  <div id="status-drawer" class="drawer-overlay hidden">
+    <div class="drawer-box">
+      <div class="drawer-header">
+        <span class="drawer-title">📅 เลือกสถานะของวันที่ <span id="drawer-date-display">1</span></span>
+        <button id="drawer-close-btn" class="btn-close-drawer">&times;</button>
+      </div>
+      <div class="drawer-options">
+        <button type="button" id="status-worked-btn" class="drawer-option-btn btn-worked">
+          🌲 มาทำงาน
+        </button>
+        <button type="button" id="status-absent-btn" class="drawer-option-btn btn-absent">
+          ❤️ หยุดงาน
+        </button>
+        <button type="button" id="status-holiday-paid-btn" class="drawer-option-btn btn-holiday-paid">
+          🟡 วันหยุดพิเศษ (ได้เงิน)
+        </button>
+        <button type="button" id="status-holiday-unpaid-btn" class="drawer-option-btn btn-holiday-unpaid">
+          🟣 วันหยุดพิเศษ (ไม่ได้เงิน)
+        </button>
+        <button type="button" id="status-clear-btn" class="drawer-option-btn btn-clear">
+          ⚪ ล้างสถานะ
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- JS Logic -->
   <script src="app.js"></script>
